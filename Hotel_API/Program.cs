@@ -14,6 +14,8 @@ builder.Services.AddDbContext<HotelDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 builder.Services.AddScoped<IAuthLN, AuthLN>();
+builder.Services.AddScoped<IHabitacionLN, HabitacionLN>();
+builder.Services.AddScoped<ITipoHabitacionLN, TipoHabitacionLN>();
 
 // 2. Autenticación JWT
 var jwtKey = builder.Configuration["Jwt:Key"]!;
