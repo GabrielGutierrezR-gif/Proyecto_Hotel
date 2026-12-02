@@ -6,4 +6,13 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <Folder Include="Clases\" />
+    <Folder Include="DTO\" />
+    <Folder Include="Entidades\" />
+    <Folder Include="EntidadesTipadas\" />
+    <Folder Include="InterfacesAD\" />
+    <Folder Include="InterfacesLN\" />
+  </ItemGroup>
+
 </Project>
