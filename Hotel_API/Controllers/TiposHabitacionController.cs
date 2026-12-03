@@ -7,7 +7,7 @@ namespace Hotel_API.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    public class TiposHabitacionController : ControllerBase
+    public class TiposHabitacionController : ControladorBase
     {
         private readonly ITipoHabitacionLN _tipoHabitacionLN;
 
@@ -28,7 +28,7 @@ namespace Hotel_API.Controllers
         public async Task<IActionResult> ObtenerPorId(int id)
         {
             var resultado = await _tipoHabitacionLN.ObtenerPorIdAsync(id);
-            return resultado.Exito ? Ok(resultado) : NotFound(resultado);
+            return Responder(resultado);
         }
 
         // POST api/TiposHabitacion
@@ -38,7 +38,7 @@ namespace Hotel_API.Controllers
         {
             var resultado = await _tipoHabitacionLN.CrearAsync(request);
             if (!resultado.Exito)
-                return BadRequest(resultado);
+                return Responder(resultado);
 
             return CreatedAtAction(nameof(ObtenerPorId), new { id = resultado.Datos!.Id }, resultado);
         }
@@ -49,7 +49,7 @@ namespace Hotel_API.Controllers
         public async Task<IActionResult> Editar(int id, [FromBody] GuardarTipoHabitacionDto request)
         {
             var resultado = await _tipoHabitacionLN.EditarAsync(id, request);
-            return resultado.Exito ? Ok(resultado) : BadRequest(resultado);
+            return Responder(resultado);
         }
     }
 }

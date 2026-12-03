@@ -83,7 +83,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
                 .FirstOrDefaultAsync();
 
             return cliente == null
-                ? Respuesta<ClienteDto>.Error("El cliente no existe.")
+                ? Respuesta<ClienteDto>.NoEncontrado("El cliente no existe.")
                 : Respuesta<ClienteDto>.Ok(cliente);
         }
 
@@ -98,7 +98,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
                 .FirstOrDefaultAsync();
 
             return cliente == null
-                ? Respuesta<ClienteDto>.Error("No hay ningún cliente registrado con ese documento.")
+                ? Respuesta<ClienteDto>.NoEncontrado("No hay ningún cliente registrado con ese documento.")
                 : Respuesta<ClienteDto>.Ok(cliente);
         }
 
@@ -168,7 +168,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
         {
             var cliente = await _context.Clientes.FirstOrDefaultAsync(c => c.Id == id);
             if (cliente == null)
-                return Respuesta<ClienteDto>.Error("El cliente no existe.");
+                return Respuesta<ClienteDto>.NoEncontrado("El cliente no existe.");
 
             var (errores, tipoClienteId) = await ValidarAsync(request, idActual: id);
             if (errores.Count > 0)
@@ -187,7 +187,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
         {
             var cliente = await _context.Clientes.FirstOrDefaultAsync(c => c.Id == id);
             if (cliente == null)
-                return Respuesta<bool>.Error("El cliente no existe.");
+                return Respuesta<bool>.NoEncontrado("El cliente no existe.");
 
             var hoy = DateOnly.FromDateTime(DateTime.Today);
             var tieneReservasActivas = await _context.Reservaciones.AnyAsync(r =>
@@ -204,6 +204,108 @@ namespace Hotel_LogicaNegocio.Implementaciones
             await _context.SaveChangesAsync();
 
             return Respuesta<bool>.Ok(true, "Cliente desactivado.");
+        }
+
+        // ------------------------------------------------------------------
+        // PERFIL PROPIO (huésped)
+        // ------------------------------------------------------------------
+
+        public async Task<Respuesta<PerfilDto>> ObtenerPerfilAsync(int usuarioId)
+        {
+            var usuario = await _context.Usuarios.AsNoTracking()
+                .Include(u => u.Rols)
+                .FirstOrDefaultAsync(u => u.Id == usuarioId);
+            if (usuario == null)
+                return Respuesta<PerfilDto>.NoEncontrado("El usuario no existe.");
+
+            var perfil = new PerfilDto
+            {
+                UsuarioId = usuario.Id,
+                NombreUsuario = usuario.NombreUsuario,
+                Email = usuario.Email,
+                NombreCompleto = usuario.NombreCompleto,
+                Roles = usuario.Rols.Select(r => r.Nombre).ToList()
+            };
+
+            if (usuario.ClienteId != null)
+                perfil.Cliente = (await ObtenerPorIdAsync(usuario.ClienteId.Value)).Datos;
+
+            return Respuesta<PerfilDto>.Ok(perfil,
+                perfil.Cliente == null ? "Completa tus datos de cliente para poder reservar." : "Perfil cargado.");
+        }
+
+        // Crea o actualiza el cliente del usuario que inició sesión.
+        // El huésped no puede cambiar su tipo de cliente (Regular/VIP...) ni desactivarse.
+        public async Task<Respuesta<PerfilDto>> GuardarMiClienteAsync(int usuarioId, GuardarClienteDto request)
+        {
+            var usuario = await _context.Usuarios.FirstOrDefaultAsync(u => u.Id == usuarioId);
+            if (usuario == null)
+                return Respuesta<PerfilDto>.NoEncontrado("El usuario no existe.");
+
+            if (usuario.ClienteId == null)
+            {
+                // Si el personal ya lo había registrado con el MISMO documento y el MISMO correo, se vincula ese cliente
+                var numero = LimpiarDocumento(request.NumeroDocumento);
+                var email = request.Email.Trim().ToLowerInvariant();
+                var existente = await _context.Clientes.FirstOrDefaultAsync(c =>
+                    c.TipoDocumentoId == request.TipoDocumentoId && c.NumeroDocumento == numero && c.Email == email);
+
+                if (existente != null)
+                {
+                    if (await _context.Usuarios.AnyAsync(u => u.ClienteId == existente.Id))
+                        return Respuesta<PerfilDto>.Conflicto("Ese cliente ya está vinculado a otra cuenta.");
+                    usuario.ClienteId = existente.Id;
+                }
+                else
+                {
+                    request.TipoClienteId = null; // siempre Regular
+                    var creado = await CrearAsync(request);
+                    if (!creado.Exito)
+                        return new Respuesta<PerfilDto> { Exito = false, Mensaje = creado.Mensaje, Errores = creado.Errores, TipoError = creado.TipoError };
+                    usuario.ClienteId = creado.Datos!.Id;
+                }
+            }
+            else
+            {
+                var actual = await _context.Clientes.AsNoTracking().FirstAsync(c => c.Id == usuario.ClienteId.Value);
+                request.TipoClienteId = actual.TipoClienteId;
+                request.Activo = true;
+                var editado = await EditarAsync(actual.Id, request);
+                if (!editado.Exito)
+                    return new Respuesta<PerfilDto> { Exito = false, Mensaje = editado.Mensaje, Errores = editado.Errores, TipoError = editado.TipoError };
+            }
+
+            ReglasHotel.Auditar(_context, usuarioId, "ActualizarPerfil", "Clientes", usuario.ClienteId!.Value);
+            await _context.SaveChangesAsync();
+
+            var perfil = await ObtenerPerfilAsync(usuarioId);
+            perfil.Mensaje = "Perfil guardado.";
+            return perfil;
+        }
+
+        public async Task<Respuesta<ClienteDto>> VincularUsuarioAsync(int clienteId, int usuarioId, int? hechoPor)
+        {
+            var cliente = await _context.Clientes.AsNoTracking().FirstOrDefaultAsync(c => c.Id == clienteId);
+            if (cliente == null)
+                return Respuesta<ClienteDto>.NoEncontrado("El cliente no existe.");
+
+            var usuario = await _context.Usuarios.Include(u => u.Rols).FirstOrDefaultAsync(u => u.Id == usuarioId);
+            if (usuario == null)
+                return Respuesta<ClienteDto>.NoEncontrado("El usuario no existe.");
+            if (!usuario.Rols.Any(r => r.Nombre == "Huesped"))
+                return Respuesta<ClienteDto>.Error("Solo se pueden vincular cuentas con rol Huesped.");
+            if (usuario.ClienteId != null && usuario.ClienteId != clienteId)
+                return Respuesta<ClienteDto>.Conflicto("Ese usuario ya está vinculado a otro cliente.");
+            if (await _context.Usuarios.AnyAsync(u => u.ClienteId == clienteId && u.Id != usuarioId))
+                return Respuesta<ClienteDto>.Conflicto("Ese cliente ya está vinculado a otra cuenta.");
+
+            usuario.ClienteId = clienteId;
+            ReglasHotel.Auditar(_context, hechoPor, "VincularUsuarioCliente", "Clientes", clienteId, $"Usuario {usuarioId}");
+            await _context.SaveChangesAsync();
+
+            var dto = await ObtenerPorIdAsync(clienteId);
+            dto.Mensaje = $"Cliente vinculado con el usuario {usuario.NombreUsuario}.";
+            return dto;
         }
 
         // ------------------------------------------------------------------

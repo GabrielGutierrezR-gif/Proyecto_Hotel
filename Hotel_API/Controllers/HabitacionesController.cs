@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using Hotel_Dominio.DTOs;
 using Hotel_Dominio.Interfaces;
 using Microsoft.AspNetCore.Authorization;
@@ -8,7 +7,7 @@ namespace Hotel_API.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    public class HabitacionesController : ControllerBase
+    public class HabitacionesController : ControladorBase
     {
         private readonly IHabitacionLN _habitacionLN;
 
@@ -30,7 +29,7 @@ namespace Hotel_API.Controllers
         public async Task<IActionResult> ObtenerPorId(int id)
         {
             var resultado = await _habitacionLN.ObtenerPorIdAsync(id);
-            return resultado.Exito ? Ok(resultado) : NotFound(resultado);
+            return Responder(resultado);
         }
 
         // GET api/Habitaciones/disponibles?fechaInicio=2026-12-20&fechaFin=2026-12-23&adultos=2&ninos=1
@@ -38,7 +37,7 @@ namespace Hotel_API.Controllers
         public async Task<IActionResult> Disponibles([FromQuery] FiltroDisponibilidadDto filtro)
         {
             var resultado = await _habitacionLN.ListarDisponiblesAsync(filtro);
-            return resultado.Exito ? Ok(resultado) : BadRequest(resultado);
+            return Responder(resultado);
         }
 
         // GET api/Habitaciones/estados
@@ -61,7 +60,7 @@ namespace Hotel_API.Controllers
         public async Task<IActionResult> Historial(int id)
         {
             var resultado = await _habitacionLN.ObtenerHistorialAsync(id);
-            return resultado.Exito ? Ok(resultado) : NotFound(resultado);
+            return Responder(resultado);
         }
 
         // POST api/Habitaciones
@@ -71,7 +70,7 @@ namespace Hotel_API.Controllers
         {
             var resultado = await _habitacionLN.CrearAsync(request);
             if (!resultado.Exito)
-                return BadRequest(resultado);
+                return Responder(resultado);
 
             return CreatedAtAction(nameof(ObtenerPorId), new { id = resultado.Datos!.Id }, resultado);
         }
@@ -82,7 +81,7 @@ namespace Hotel_API.Controllers
         public async Task<IActionResult> Editar(int id, [FromBody] EditarHabitacionDto request)
         {
             var resultado = await _habitacionLN.EditarAsync(id, request);
-            return resultado.Exito ? Ok(resultado) : BadRequest(resultado);
+            return Responder(resultado);
         }
 
         // PATCH api/Habitaciones/5/estado   body: { "codigoEstado": "EnLimpieza", "motivo": "Check-out" }
@@ -90,8 +89,8 @@ namespace Hotel_API.Controllers
         [HttpPatch("{id:int}/estado")]
         public async Task<IActionResult> CambiarEstado(int id, [FromBody] CambiarEstadoHabitacionDto request)
         {
-            var resultado = await _habitacionLN.CambiarEstadoAsync(id, request, ObtenerUsuarioId());
-            return resultado.Exito ? Ok(resultado) : BadRequest(resultado);
+            var resultado = await _habitacionLN.CambiarEstadoAsync(id, request, UsuarioId);
+            return Responder(resultado);
         }
 
         // DELETE api/Habitaciones/5   (borrado lógico: Activo = false)
@@ -100,15 +99,7 @@ namespace Hotel_API.Controllers
         public async Task<IActionResult> Desactivar(int id)
         {
             var resultado = await _habitacionLN.DesactivarAsync(id);
-            return resultado.Exito ? Ok(resultado) : BadRequest(resultado);
-        }
-
-        // El token guarda el Id del usuario en el claim "sub"
-        private int? ObtenerUsuarioId()
-        {
-            var valor = User.FindFirstValue(ClaimTypes.NameIdentifier)
-                        ?? User.FindFirstValue("sub");
-            return int.TryParse(valor, out var id) ? id : null;
+            return Responder(resultado);
         }
     }
 }

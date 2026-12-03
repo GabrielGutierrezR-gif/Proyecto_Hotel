@@ -1,5 +1,5 @@
 -- ============================================================================
--- DATOS DE PRUEBA: habitaciones y clientes
+-- DATOS DE PRUEBA: habitaciones, clientes y usuarios por rol
 -- Se puede correr varias veces: solo inserta lo que no exista.
 -- Ejecutar en SQL Server Management Studio sobre la base HotelDB.
 -- ============================================================================
@@ -72,5 +72,39 @@ JOIN TiposCliente tc ON tc.Nombre = x.TipoCliente
 WHERE NOT EXISTS (SELECT 1 FROM Clientes c WHERE c.TipoDocumentoId = td.Id AND c.NumeroDocumento = x.Numero)
   AND NOT EXISTS (SELECT 1 FROM Clientes c WHERE c.Email = x.Email);
 
+-- ---------- Usuarios de prueba (uno por rol). Contraseña de TODOS: Hotel123* ----------
+-- El hash es BCrypt (el mismo algoritmo que usa la API). Nunca se guarda la contraseña en texto plano.
+DECLARE @Hash VARCHAR(255) = '$2a$11$GQYX82MG53TdD9/k7oBNvOqTkxCJ9RTz3MpDLPFl2vnD5jilxQeyi';
+
+INSERT INTO Usuarios (NombreUsuario, Email, PasswordHash, NombreCompleto, Activo)
+SELECT x.Usuario, x.Email, @Hash, x.Nombre, 1
+FROM (VALUES
+        ('admin',      'admin@hotel.com',      N'Administrador General'),
+        ('recepcion',  'recepcion@hotel.com',  N'Rosa Recepción'),
+        ('cajero',     'cajero@hotel.com',     N'Carlos Caja'),
+        ('cocina',     'cocina@hotel.com',     N'Pedro Cocina'),
+        ('auditor',    'auditor@hotel.com',    N'Andrea Auditoría'),
+        ('supervisor', 'supervisor@hotel.com', N'Sergio Supervisor'),
+        ('huesped',    'ana.mora@correo.com',  N'Ana Mora Solís')
+     ) x (Usuario, Email, Nombre)
+WHERE NOT EXISTS (SELECT 1 FROM Usuarios u WHERE u.NombreUsuario = x.Usuario OR u.Email = x.Email);
+
+INSERT INTO UsuarioRoles (UsuarioId, RolId)
+SELECT u.Id, r.Id
+FROM (VALUES
+        ('admin', 'Admin'), ('recepcion', 'Recepcionista'), ('cajero', 'Cajero'), ('cocina', 'PersonalCocina'),
+        ('auditor', 'Auditor'), ('supervisor', 'Supervisor'), ('huesped', 'Huesped')
+     ) x (Usuario, Rol)
+JOIN Usuarios u ON u.NombreUsuario = x.Usuario
+JOIN Roles r ON r.Nombre = x.Rol
+WHERE NOT EXISTS (SELECT 1 FROM UsuarioRoles ur WHERE ur.UsuarioId = u.Id AND ur.RolId = r.Id);
+
+-- El usuario "huesped" queda vinculado con la clienta Ana Mora (para probar la app móvil)
+UPDATE u SET ClienteId = c.Id
+FROM Usuarios u
+JOIN Clientes c ON c.Email = 'ana.mora@correo.com'
+WHERE u.NombreUsuario = 'huesped' AND u.ClienteId IS NULL;
+
 SELECT Id, Numero, Piso FROM Habitaciones ORDER BY Numero;
 SELECT Id, Nombres, Apellidos, NumeroDocumento FROM Clientes ORDER BY Id;
+SELECT u.NombreUsuario, r.Nombre AS Rol, u.ClienteId FROM Usuarios u JOIN UsuarioRoles ur ON ur.UsuarioId = u.Id JOIN Roles r ON r.Id = ur.RolId ORDER BY u.Id;

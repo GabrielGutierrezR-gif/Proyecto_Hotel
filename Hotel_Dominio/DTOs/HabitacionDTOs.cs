@@ -108,6 +108,14 @@ namespace Hotel_Dominio.DTOs
         [Range(1, 20)] public int Adultos { get; set; } = 1;
         [Range(0, 20)] public int Ninos { get; set; } = 0;
         public int? TipoHabitacionId { get; set; }
+
+        // Debe tener TODAS estas amenidades (ej. ?amenidadIds=3&amenidadIds=5)
+        public List<int> AmenidadIds { get; set; } = new();
+        public decimal? PrecioMinimo { get; set; }
+        public decimal? PrecioMaximo { get; set; }
+
+        // precio (por defecto), precio_desc, capacidad
+        public string? OrdenarPor { get; set; }
     }
 
     // ===================== TIPOS DE HABITACIÓN =====================

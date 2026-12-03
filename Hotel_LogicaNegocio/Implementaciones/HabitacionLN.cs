@@ -57,7 +57,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
             var habitacion = await QueryConDetalle().FirstOrDefaultAsync(h => h.Id == id);
 
             if (habitacion == null)
-                return Respuesta<HabitacionDto>.Error("La habitación no existe.");
+                return Respuesta<HabitacionDto>.NoEncontrado("La habitación no existe.");
 
             return Respuesta<HabitacionDto>.Ok(MapearDto(habitacion));
         }
@@ -84,9 +84,22 @@ namespace Hotel_LogicaNegocio.Implementaciones
             if (filtro.TipoHabitacionId.HasValue)
                 query = query.Where(h => h.TipoHabitacionId == filtro.TipoHabitacionId.Value);
 
-            var habitaciones = await query
-                .OrderBy(h => h.PrecioPorNoche).ThenBy(h => h.Numero)
-                .ToListAsync();
+            if (filtro.PrecioMinimo.HasValue)
+                query = query.Where(h => h.PrecioPorNoche >= filtro.PrecioMinimo.Value);
+            if (filtro.PrecioMaximo.HasValue)
+                query = query.Where(h => h.PrecioPorNoche <= filtro.PrecioMaximo.Value);
+
+            foreach (var amenidadId in filtro.AmenidadIds.Distinct())
+                query = query.Where(h => h.Amenidads.Any(a => a.Id == amenidadId));
+
+            query = (filtro.OrdenarPor ?? "precio").ToLowerInvariant() switch
+            {
+                "precio_desc" => query.OrderByDescending(h => h.PrecioPorNoche).ThenBy(h => h.Numero),
+                "capacidad" => query.OrderByDescending(h => h.TipoHabitacion.CapacidadMaximaAdultos + h.TipoHabitacion.CapacidadMaximaNinos).ThenBy(h => h.PrecioPorNoche),
+                _ => query.OrderBy(h => h.PrecioPorNoche).ThenBy(h => h.Numero)
+            };
+
+            var habitaciones = await query.ToListAsync();
 
             var mensaje = habitaciones.Count == 0
                 ? "No hay habitaciones disponibles para esas fechas."
@@ -98,7 +111,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
         public async Task<Respuesta<List<HistorialEstadoHabitacionDto>>> ObtenerHistorialAsync(int id)
         {
             if (!await _context.Habitaciones.AnyAsync(h => h.Id == id))
-                return Respuesta<List<HistorialEstadoHabitacionDto>>.Error("La habitación no existe.");
+                return Respuesta<List<HistorialEstadoHabitacionDto>>.NoEncontrado("La habitación no existe.");
 
             var historial = await _context.HistorialEstadoHabitacions
                 .AsNoTracking()
@@ -150,12 +163,12 @@ namespace Hotel_LogicaNegocio.Implementaciones
             var numero = request.Numero.Trim();
 
             if (await _context.Habitaciones.AnyAsync(h => h.Numero == numero))
-                return Respuesta<HabitacionDto>.Error($"Ya existe una habitación con el número {numero}.");
+                return Respuesta<HabitacionDto>.Conflicto($"Ya existe una habitación con el número {numero}.");
 
             var tipo = await _context.TiposHabitacions
                 .FirstOrDefaultAsync(t => t.Id == request.TipoHabitacionId && t.Activo);
             if (tipo == null)
-                return Respuesta<HabitacionDto>.Error("El tipo de habitación no existe o está inactivo.");
+                return Respuesta<HabitacionDto>.NoEncontrado("El tipo de habitación no existe o está inactivo.");
 
             var estadoInicial = await _context.Estados
                 .FirstOrDefaultAsync(e => e.Entidad == EntidadHabitacion && e.Codigo == EstadoInicial);
@@ -195,14 +208,14 @@ namespace Hotel_LogicaNegocio.Implementaciones
                 .FirstOrDefaultAsync(h => h.Id == id);
 
             if (habitacion == null)
-                return Respuesta<HabitacionDto>.Error("La habitación no existe.");
+                return Respuesta<HabitacionDto>.NoEncontrado("La habitación no existe.");
 
             var numero = request.Numero.Trim();
             if (await _context.Habitaciones.AnyAsync(h => h.Numero == numero && h.Id != id))
-                return Respuesta<HabitacionDto>.Error($"Ya existe otra habitación con el número {numero}.");
+                return Respuesta<HabitacionDto>.Conflicto($"Ya existe otra habitación con el número {numero}.");
 
             if (!await _context.TiposHabitacions.AnyAsync(t => t.Id == request.TipoHabitacionId && t.Activo))
-                return Respuesta<HabitacionDto>.Error("El tipo de habitación no existe o está inactivo.");
+                return Respuesta<HabitacionDto>.NoEncontrado("El tipo de habitación no existe o está inactivo.");
 
             var errores = await ValidarCamasYAmenidadesAsync(request.Camas, request.AmenidadIds);
             if (errores.Count > 0)
@@ -248,7 +261,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
             }
             catch (DbUpdateConcurrencyException)
             {
-                return Respuesta<HabitacionDto>.Error("Otra persona modificó esta habitación al mismo tiempo. Vuelve a cargarla e inténtalo de nuevo.");
+                return Respuesta<HabitacionDto>.Conflicto("Otra persona modificó esta habitación al mismo tiempo. Vuelve a cargarla e inténtalo de nuevo.");
             }
 
             var editada = await ObtenerPorIdAsync(id);
@@ -264,7 +277,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
         {
             var habitacion = await _context.Habitaciones.FirstOrDefaultAsync(h => h.Id == id);
             if (habitacion == null)
-                return Respuesta<HabitacionDto>.Error("La habitación no existe.");
+                return Respuesta<HabitacionDto>.NoEncontrado("La habitación no existe.");
 
             var nuevoEstado = await _context.Estados.FirstOrDefaultAsync(e =>
                 e.Entidad == EntidadHabitacion && e.Codigo == request.CodigoEstado.Trim() && e.Activo);
@@ -301,7 +314,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
             }
             catch (DbUpdateConcurrencyException)
             {
-                return Respuesta<HabitacionDto>.Error("Otra persona cambió esta habitación al mismo tiempo. Inténtalo de nuevo.");
+                return Respuesta<HabitacionDto>.Conflicto("Otra persona cambió esta habitación al mismo tiempo. Inténtalo de nuevo.");
             }
 
             var actualizada = await ObtenerPorIdAsync(id);
@@ -313,7 +326,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
         {
             var habitacion = await _context.Habitaciones.FirstOrDefaultAsync(h => h.Id == id);
             if (habitacion == null)
-                return Respuesta<bool>.Error("La habitación no existe.");
+                return Respuesta<bool>.NoEncontrado("La habitación no existe.");
 
             var hoy = DateOnly.FromDateTime(DateTime.Today);
             var tieneReservasFuturas = await _context.ReservacionHabitaciones.AnyAsync(rh =>

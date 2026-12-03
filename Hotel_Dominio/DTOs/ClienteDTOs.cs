@@ -70,4 +70,16 @@ namespace Hotel_Dominio.DTOs
         public int? TipoClienteId { get; set; }
         public bool SoloActivos { get; set; } = true;
     }
+
+    public class PerfilDto
+    {
+        public int UsuarioId { get; set; }
+        public string NombreUsuario { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public string NombreCompleto { get; set; } = string.Empty;
+        public List<string> Roles { get; set; } = new();
+
+        // null si todavía no completó sus datos de cliente
+        public ClienteDto? Cliente { get; set; }
+    }
 }

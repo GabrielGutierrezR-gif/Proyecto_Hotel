@@ -13,5 +13,12 @@ namespace Hotel_Dominio.Interfaces
         Task<Respuesta<bool>> DesactivarAsync(int id);
         Task<Respuesta<List<TipoDocumentoDto>>> ListarTiposDocumentoAsync();
         Task<Respuesta<List<TipoClienteDto>>> ListarTiposClienteAsync();
+
+        // Perfil propio (huésped): solo puede ver y editar SU cliente
+        Task<Respuesta<PerfilDto>> ObtenerPerfilAsync(int usuarioId);
+        Task<Respuesta<PerfilDto>> GuardarMiClienteAsync(int usuarioId, GuardarClienteDto request);
+
+        // Personal: vincular un cliente existente con una cuenta de usuario
+        Task<Respuesta<ClienteDto>> VincularUsuarioAsync(int clienteId, int usuarioId, int? hechoPor);
     }
 }

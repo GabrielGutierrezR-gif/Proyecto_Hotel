@@ -1,5 +1,4 @@
 using System.Data;
-using System.Security.Cryptography;
 using Hotel_AccesoDatos;
 using Hotel_AccesoDatos.Contexto;
 using Hotel_Dominio.DTOs;
@@ -24,7 +23,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
      *
      *  Subtotal   = suma de (TarifaFinalNoche * noches) de todas las habitaciones
      *  Descuento  = % del tipo de cliente (Corporativo 10%, VIP 15%...) + código de descuento (si se envía)
-     *  Impuestos  = (Subtotal - Descuento) * % del impuesto configurado (por defecto IVA_13)
+     *  Impuestos  = (Subtotal - Descuento) * % del impuesto configurado (por defecto IVA_16)
      *  Total      = Subtotal - Descuento + Impuestos
      *  Anticipo   = Total * % de anticipo (por defecto 30%)
      */
@@ -40,14 +39,16 @@ namespace Hotel_LogicaNegocio.Implementaciones
         private static readonly string[] ReservacionesQueLiberan = { "Cancelada", "Completada" };
 
         private readonly HotelDbContext _context;
+        private readonly IEmailServicio _email;
         private readonly string _codigoImpuesto;
         private readonly decimal _porcentajeAnticipo;
 
-        public ReservacionLN(HotelDbContext context, IConfiguration config)
+        public ReservacionLN(HotelDbContext context, IConfiguration config, IEmailServicio email)
         {
             _context = context;
-            // Se pueden cambiar en appsettings.json:  "Reservaciones": { "CodigoImpuesto": "IVA_13", "PorcentajeAnticipo": 30 }
-            _codigoImpuesto = config["Reservaciones:CodigoImpuesto"] ?? "IVA_13";
+            _email = email;
+            // Se pueden cambiar en appsettings.json:  "Reservaciones": { "CodigoImpuesto": "IVA_16", "PorcentajeAnticipo": 30 }
+            _codigoImpuesto = config["Reservaciones:CodigoImpuesto"] ?? "IVA_16";
             _porcentajeAnticipo = decimal.TryParse(config["Reservaciones:PorcentajeAnticipo"],
                 System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var p) ? p : 30m;
         }
@@ -72,7 +73,11 @@ namespace Hotel_LogicaNegocio.Implementaciones
 
             var calculo = await CalcularAsync(request, usuario);
             if (calculo.Errores.Count > 0)
-                return Respuesta<ReservacionDetalleDto>.Error("No se pudo crear la reservación.", calculo.Errores);
+            {
+                return calculo.Errores.Any(e => e.Contains("ya está reservada"))
+                    ? Respuesta<ReservacionDetalleDto>.Conflicto("No se pudo crear la reservación.", calculo.Errores)
+                    : Respuesta<ReservacionDetalleDto>.Error("No se pudo crear la reservación.", calculo.Errores);
+            }
 
             var estadoPendiente = await ObtenerEstadoReservacionAsync(EstadoPendiente);
             if (estadoPendiente == null)
@@ -150,15 +155,20 @@ namespace Hotel_LogicaNegocio.Implementaciones
                 await _context.SaveChangesAsync();
                 await transaccion.CommitAsync();
             }
-            catch (DbUpdateException ex)
+            catch (DbUpdateException)
             {
-                return Respuesta<ReservacionDetalleDto>.Error(
-                    "No se pudo guardar la reservación. Puede que otra persona haya reservado la misma habitación; vuelve a intentarlo.",
-                    new List<string> { ex.InnerException?.Message ?? ex.Message });
+                return Respuesta<ReservacionDetalleDto>.Conflicto(
+                    "No se pudo guardar la reservación. Puede que otra persona haya reservado la misma habitación al mismo tiempo; vuelve a intentarlo.");
             }
 
             var creada = await ObtenerDetalleAsync(r => r.Id == reservacion.Id);
-            return Respuesta<ReservacionDetalleDto>.Ok(creada!,
+
+            // Correo al cliente (si falla, la reservación igual queda creada)
+            await _email.EnviarAsync(calculo.Cliente.Email,
+                $"Tu reservación {creada!.Codigo}",
+                PlantillasCorreo.ReservacionCreada(creada));
+
+            return Respuesta<ReservacionDetalleDto>.Ok(creada,
                 $"Reservación {reservacion.Codigo} creada. Queda pendiente de pago (anticipo de {cot.AnticipoRequerido:N2}).");
         }
 
@@ -222,29 +232,52 @@ namespace Hotel_LogicaNegocio.Implementaciones
 
         public async Task<Respuesta<ReservacionDetalleDto>> ConfirmarAsync(int id, CambioEstadoReservacionDto request, UsuarioActualDto usuario)
         {
-            var reservacion = await _context.Reservaciones.Include(r => r.Estado).FirstOrDefaultAsync(r => r.Id == id);
+            // La disponibilidad se vuelve a comprobar dentro de la transacción final de confirmación
+            await using var transaccion = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+
+            var reservacion = await _context.Reservaciones
+                .Include(r => r.Estado)
+                .Include(r => r.ReservacionHabitaciones)
+                .FirstOrDefaultAsync(r => r.Id == id);
             if (reservacion == null)
-                return Respuesta<ReservacionDetalleDto>.Error("La reservación no existe.");
+                return Respuesta<ReservacionDetalleDto>.NoEncontrado("La reservación no existe.");
 
             if (reservacion.Estado.Codigo != EstadoPendiente)
                 return Respuesta<ReservacionDetalleDto>.Error(
                     $"Solo se pueden confirmar reservaciones pendientes de pago. Esta está '{reservacion.Estado.Nombre}'.");
 
-            return await CambiarEstadoAsync(reservacion, EstadoConfirmada, request.Motivo ?? "Reservación confirmada", usuario.UsuarioId);
+            // Política de anticipo: debe estar pagado al menos el anticipo requerido
+            var pagado = await ReglasHotel.PagadoAsync(_context, id);
+            if (pagado < reservacion.AnticipoRequerido)
+                return Respuesta<ReservacionDetalleDto>.Error(
+                    $"No se puede confirmar: el anticipo requerido es {reservacion.AnticipoRequerido:N2} y se han pagado {pagado:N2}. Registra el pago en /api/Pagos.");
+
+            var ocupadas = await ReglasHotel.HabitacionesOcupadasAsync(_context,
+                reservacion.ReservacionHabitaciones.Select(rh => rh.HabitacionId),
+                reservacion.FechaInicio, reservacion.FechaFin, excluirReservacionId: id);
+            if (ocupadas.Count > 0)
+                return Respuesta<ReservacionDetalleDto>.Conflicto(
+                    "Una o más habitaciones ya no están disponibles en esas fechas.",
+                    ocupadas.Select(n => $"Habitación {n} ocupada.").ToList());
+
+            var respuesta = await CambiarEstadoAsync(reservacion, EstadoConfirmada, request.Motivo ?? "Reservación confirmada", usuario.UsuarioId);
+            if (respuesta.Exito)
+                await transaccion.CommitAsync();
+            return respuesta;
         }
 
         public async Task<Respuesta<ReservacionDetalleDto>> CancelarAsync(int id, CancelarReservacionDto request, UsuarioActualDto usuario)
         {
             var reservacion = await _context.Reservaciones.Include(r => r.Estado).FirstOrDefaultAsync(r => r.Id == id);
             if (reservacion == null)
-                return Respuesta<ReservacionDetalleDto>.Error("La reservación no existe.");
+                return Respuesta<ReservacionDetalleDto>.NoEncontrado("La reservación no existe.");
 
             // Un huésped solo puede cancelar sus propias reservaciones
             if (!usuario.EsPersonal)
             {
                 var clienteId = await ObtenerClienteDelUsuarioAsync(usuario.UsuarioId);
                 if (clienteId != reservacion.ClienteId)
-                    return Respuesta<ReservacionDetalleDto>.Error("La reservación no existe.");
+                    return Respuesta<ReservacionDetalleDto>.NoEncontrado("La reservación no existe.");
             }
 
             if (reservacion.Estado.Codigo != EstadoPendiente && reservacion.Estado.Codigo != EstadoConfirmada)
@@ -625,19 +658,13 @@ namespace Hotel_LogicaNegocio.Implementaciones
                 .FirstOrDefaultAsync();
         }
 
-        // Ejemplo: RES-261202-K7QM
+        // Código legible con prefijo y correlativo: HOT-2026-12-00001 (usa la secuencia SeqReservacion de la BD)
         private async Task<string> GenerarCodigoAsync()
         {
-            const string letras = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // sin O/0/I/1 para no confundir
-            while (true)
-            {
-                var sufijo = new string(Enumerable.Range(0, 4)
-                    .Select(_ => letras[RandomNumberGenerator.GetInt32(letras.Length)]).ToArray());
-                var codigo = $"RES-{DateTime.UtcNow:yyMMdd}-{sufijo}";
-
-                if (!await _context.Reservaciones.AnyAsync(r => r.Codigo == codigo))
-                    return codigo;
-            }
+            var correlativo = await _context.Database
+                .SqlQueryRaw<int>("SELECT NEXT VALUE FOR SeqReservacion AS [Value]")
+                .SingleAsync();
+            return $"HOT-{DateTime.UtcNow:yyyy}-{DateTime.UtcNow:MM}-{correlativo:D5}";
         }
 
         private async Task<Respuesta<ReservacionDetalleDto>> CambiarEstadoAsync(
@@ -665,7 +692,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
             }
             catch (DbUpdateConcurrencyException)
             {
-                return Respuesta<ReservacionDetalleDto>.Error("Otra persona modificó esta reservación al mismo tiempo. Vuelve a intentarlo.");
+                return Respuesta<ReservacionDetalleDto>.Conflicto("Otra persona modificó esta reservación al mismo tiempo. Vuelve a intentarlo.");
             }
 
             var detalle = await ObtenerDetalleAsync(r => r.Id == reservacion.Id);
@@ -675,13 +702,13 @@ namespace Hotel_LogicaNegocio.Implementaciones
         private async Task<Respuesta<ReservacionDetalleDto>> ValidarAccesoAsync(ReservacionDetalleDto? detalle, UsuarioActualDto usuario)
         {
             if (detalle == null)
-                return Respuesta<ReservacionDetalleDto>.Error("La reservación no existe.");
+                return Respuesta<ReservacionDetalleDto>.NoEncontrado("La reservación no existe.");
 
             if (!usuario.EsPersonal)
             {
                 var clienteId = await ObtenerClienteDelUsuarioAsync(usuario.UsuarioId);
                 if (clienteId != detalle.ClienteId)
-                    return Respuesta<ReservacionDetalleDto>.Error("La reservación no existe.");
+                    return Respuesta<ReservacionDetalleDto>.NoEncontrado("La reservación no existe.");
             }
 
             return Respuesta<ReservacionDetalleDto>.Ok(detalle);

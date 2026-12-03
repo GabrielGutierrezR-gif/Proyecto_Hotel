@@ -64,7 +64,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
                 .FirstOrDefaultAsync();
 
             if (tipo == null)
-                return Respuesta<TipoHabitacionDto>.Error("El tipo de habitación no existe.");
+                return Respuesta<TipoHabitacionDto>.NoEncontrado("El tipo de habitación no existe.");
 
             return Respuesta<TipoHabitacionDto>.Ok(tipo);
         }
@@ -77,7 +77,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
 
             var nombre = request.Nombre.Trim();
             if (await _context.TiposHabitacions.AnyAsync(t => t.Nombre == nombre))
-                return Respuesta<TipoHabitacionDto>.Error($"Ya existe un tipo de habitación llamado '{nombre}'.");
+                return Respuesta<TipoHabitacionDto>.Conflicto($"Ya existe un tipo de habitación llamado '{nombre}'.");
 
             var tipo = new TiposHabitacion();
             Copiar(request, tipo);
@@ -94,7 +94,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
         {
             var tipo = await _context.TiposHabitacions.FirstOrDefaultAsync(t => t.Id == id);
             if (tipo == null)
-                return Respuesta<TipoHabitacionDto>.Error("El tipo de habitación no existe.");
+                return Respuesta<TipoHabitacionDto>.NoEncontrado("El tipo de habitación no existe.");
 
             var errores = Validar(request);
             if (errores.Count > 0)
@@ -102,7 +102,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
 
             var nombre = request.Nombre.Trim();
             if (await _context.TiposHabitacions.AnyAsync(t => t.Nombre == nombre && t.Id != id))
-                return Respuesta<TipoHabitacionDto>.Error($"Ya existe otro tipo de habitación llamado '{nombre}'.");
+                return Respuesta<TipoHabitacionDto>.Conflicto($"Ya existe otro tipo de habitación llamado '{nombre}'.");
 
             if (!request.Activo && tipo.Activo
                 && await _context.Habitaciones.AnyAsync(h => h.TipoHabitacionId == id && h.Activo))

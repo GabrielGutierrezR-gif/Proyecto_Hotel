@@ -24,16 +24,28 @@ namespace Hotel_LogicaNegocio.Implementaciones
             _config = config;
         }
 
-        public async Task<Respuesta<AuthResponseDto>> RegistrarAsync(RegistroRequestDto request)
+        // Registro público (app de huéspedes): SIEMPRE crea un usuario con rol Huesped.
+        // El rol que mande el cliente se ignora: nunca se confía en el rol enviado por el frontend.
+        public Task<Respuesta<AuthResponseDto>> RegistrarAsync(RegistroRequestDto request)
+            => CrearUsuarioAsync(request, "Huesped", creadoPorUsuarioId: null);
+
+        // Registro de personal: solo lo puede llamar un Admin (ver AuthController)
+        public Task<Respuesta<AuthResponseDto>> RegistrarPersonalAsync(RegistroRequestDto request, int? adminId)
+            => CrearUsuarioAsync(request, string.IsNullOrWhiteSpace(request.Rol) ? "Recepcionista" : request.Rol.Trim(), adminId);
+
+        private async Task<Respuesta<AuthResponseDto>> CrearUsuarioAsync(RegistroRequestDto request, string nombreRol, int? creadoPorUsuarioId)
         {
+            var nombreUsuario = request.NombreUsuario.Trim();
+            var email = request.Email.Trim().ToLower();
             var existe = await _context.Usuarios
-                .AnyAsync(u => u.NombreUsuario == request.NombreUsuario || u.Email == request.Email);
+                .AnyAsync(u => u.NombreUsuario == nombreUsuario || u.Email == email);
 
             if (existe)
-                return Respuesta<AuthResponseDto>.Error("El nombre de usuario o correo ya está registrado.");
+                return Respuesta<AuthResponseDto>.Conflicto("El nombre de usuario o correo ya está registrado.");
 
-            var rol = await _context.Roles.FirstOrDefaultAsync(r => r.Nombre == request.Rol)
-                      ?? await _context.Roles.FirstAsync();
+            var rol = await _context.Roles.FirstOrDefaultAsync(r => r.Nombre == nombreRol);
+            if (rol == null)
+                return Respuesta<AuthResponseDto>.Error($"El rol '{nombreRol}' no existe.");
 
             var nuevoUsuario = new Usuario
             {
@@ -49,6 +61,8 @@ namespace Hotel_LogicaNegocio.Implementaciones
             _context.Usuarios.Add(nuevoUsuario);
             await _context.SaveChangesAsync();
 
+            ReglasHotel.Auditar(_context, creadoPorUsuarioId ?? nuevoUsuario.Id, "RegistrarUsuario", "Usuarios", nuevoUsuario.Id, $"Rol {rol.Nombre}");
+
             return await GenerarRespuestaAutenticacionAsync(nuevoUsuario, new List<string> { rol.Nombre });
         }
 
@@ -61,7 +75,13 @@ namespace Hotel_LogicaNegocio.Implementaciones
                     (u.NombreUsuario.ToLower() == identificador || u.Email.ToLower() == identificador) && u.Activo);
 
             if (usuario == null || !BCrypt.Net.BCrypt.Verify(request.Password, usuario.PasswordHash))
+            {
+                ReglasHotel.Auditar(_context, usuario?.Id, "LoginFallido", "Usuarios", usuario?.Id ?? 0, $"Identificador: {identificador}");
+                await _context.SaveChangesAsync();
                 return Respuesta<AuthResponseDto>.Error("Credenciales inválidas.");
+            }
+
+            ReglasHotel.Auditar(_context, usuario.Id, "Login", "Usuarios", usuario.Id);
 
             var roles = usuario.Rols.Select(r => r.Nombre).ToList();
             return await GenerarRespuestaAutenticacionAsync(usuario, roles);
@@ -75,16 +95,66 @@ namespace Hotel_LogicaNegocio.Implementaciones
                 .ThenInclude(u => u.Rols)
                 .FirstOrDefaultAsync(rt => rt.TokenHash == tokenHash);
 
-            if (tokenDb == null || tokenDb.FechaRevocacionUtc != null || tokenDb.FechaExpiracionUtc <= DateTime.UtcNow)
+            if (tokenDb == null || tokenDb.FechaExpiracionUtc <= DateTime.UtcNow || !tokenDb.Usuario.Activo)
                 return Respuesta<AuthResponseDto>.Error("Refresh token inválido o expirado.");
+
+            // Reutilización: alguien presenta un token que ya fue rotado o revocado -> posible robo.
+            // Se revocan TODAS las sesiones activas del usuario y tendrá que iniciar sesión otra vez.
+            if (tokenDb.FechaRevocacionUtc != null)
+            {
+                await RevocarTodasAsync(tokenDb.UsuarioId);
+                ReglasHotel.Auditar(_context, tokenDb.UsuarioId, "ReutilizacionRefreshToken", "RefreshTokens", tokenDb.Id,
+                    "Se presentó un refresh token ya usado; se revocaron todas las sesiones.");
+                await _context.SaveChangesAsync();
+                return Respuesta<AuthResponseDto>.Error("Refresh token inválido. Por seguridad se cerraron todas tus sesiones; inicia sesión de nuevo.");
+            }
 
             var roles = tokenDb.Usuario.Rols.Select(r => r.Nombre).ToList();
             var respuesta = await GenerarRespuestaAutenticacionAsync(tokenDb.Usuario, roles);
 
+            // Rotación: el token viejo queda revocado y apunta al nuevo
+            var hashNuevo = HashSha256(respuesta.Datos!.RefreshToken);
+            tokenDb.TokenReemplazoId = await _context.RefreshTokens
+                .Where(rt => rt.TokenHash == hashNuevo)
+                .Select(rt => (int?)rt.Id)
+                .FirstOrDefaultAsync();
             tokenDb.FechaRevocacionUtc = DateTime.UtcNow;
             await _context.SaveChangesAsync();
 
             return respuesta;
+        }
+
+        // Cierre de sesión: revoca el refresh token (solo si pertenece al usuario autenticado)
+        public async Task<Respuesta<bool>> LogoutAsync(string refreshTokenPlano, int? usuarioId, bool todasLasSesiones)
+        {
+            if (usuarioId == null)
+                return Respuesta<bool>.Prohibido("No se pudo identificar al usuario.");
+
+            if (todasLasSesiones)
+            {
+                await RevocarTodasAsync(usuarioId.Value);
+            }
+            else
+            {
+                var hash = HashSha256(refreshTokenPlano ?? string.Empty);
+                var token = await _context.RefreshTokens.FirstOrDefaultAsync(rt => rt.TokenHash == hash && rt.UsuarioId == usuarioId.Value);
+                if (token == null)
+                    return Respuesta<bool>.NoEncontrado("El refresh token no existe.");
+                token.FechaRevocacionUtc ??= DateTime.UtcNow;
+            }
+
+            ReglasHotel.Auditar(_context, usuarioId, todasLasSesiones ? "LogoutTodas" : "Logout", "Usuarios", usuarioId.Value);
+            await _context.SaveChangesAsync();
+            return Respuesta<bool>.Ok(true, "Sesión cerrada.");
+        }
+
+        private async Task RevocarTodasAsync(int usuarioId)
+        {
+            var activos = await _context.RefreshTokens
+                .Where(rt => rt.UsuarioId == usuarioId && rt.FechaRevocacionUtc == null)
+                .ToListAsync();
+            foreach (var t in activos)
+                t.FechaRevocacionUtc = DateTime.UtcNow;
         }
 
         private async Task<Respuesta<AuthResponseDto>> GenerarRespuestaAutenticacionAsync(Usuario usuario, List<string> roles)
@@ -93,11 +163,21 @@ namespace Hotel_LogicaNegocio.Implementaciones
             var diasRefresh = int.Parse(_config["Jwt:RefreshTokenDays"] ?? "7");
             var expiracion = DateTime.UtcNow.AddMinutes(minutosExp);
 
+            // given_name / family_name a partir del nombre completo ("Ana Mora Solís" -> "Ana" / "Mora Solís")
+            var partes = usuario.NombreCompleto.Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+            var nombres = partes.Length > 0 ? partes[0] : usuario.NombreUsuario;
+            var apellidos = partes.Length > 1 ? partes[1] : string.Empty;
+
             var claims = new List<Claim>
             {
                 new Claim(JwtRegisteredClaimNames.Sub, usuario.Id.ToString()),
+                new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
                 new Claim(JwtRegisteredClaimNames.UniqueName, usuario.NombreUsuario),
                 new Claim(JwtRegisteredClaimNames.Email, usuario.Email),
+                new Claim(JwtRegisteredClaimNames.GivenName, nombres),
+                new Claim(JwtRegisteredClaimNames.FamilyName, apellidos),
+                new Claim("userId", usuario.Id.ToString()),
+                new Claim("fullName", usuario.NombreCompleto),
                 new Claim("nombreCompleto", usuario.NombreCompleto)
             };
 
