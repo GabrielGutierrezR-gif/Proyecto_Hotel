@@ -7,7 +7,7 @@ namespace Hotel_API.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    public class AuthController : ControllerBase
+    public class AuthController : ControladorBase
     {
         private readonly IAuthLN _authLN;
 
@@ -16,13 +16,25 @@ namespace Hotel_API.Controllers
             _authLN = authLN;
         }
 
+        // Registro público (app de huéspedes): siempre crea rol Huesped
+        [AllowAnonymous]
         [HttpPost("registro")]
         public async Task<IActionResult> Registro([FromBody] RegistroRequestDto request)
         {
             var resultado = await _authLN.RegistrarAsync(request);
-            return resultado.Exito ? Ok(resultado) : BadRequest(resultado);
+            return Responder(resultado, StatusCodes.Status201Created);
         }
 
+        // Registro de personal (Recepcionista, Cajero, Supervisor, Admin...): solo Admin
+        [Authorize(Roles = "Admin")]
+        [HttpPost("registro-personal")]
+        public async Task<IActionResult> RegistroPersonal([FromBody] RegistroRequestDto request)
+        {
+            var resultado = await _authLN.RegistrarPersonalAsync(request, UsuarioId);
+            return Responder(resultado, StatusCodes.Status201Created);
+        }
+
+        [AllowAnonymous]
         [HttpPost("login")]
         public async Task<IActionResult> Login([FromBody] LoginRequestDto request)
         {
@@ -30,11 +42,21 @@ namespace Hotel_API.Controllers
             return resultado.Exito ? Ok(resultado) : Unauthorized(resultado);
         }
 
+        [AllowAnonymous]
         [HttpPost("refresh")]
         public async Task<IActionResult> Refresh([FromBody] RefreshRequestDto request)
         {
             var resultado = await _authLN.RefrescarTokenAsync(request.RefreshToken);
             return resultado.Exito ? Ok(resultado) : Unauthorized(resultado);
+        }
+
+        // Cierre de sesión: revoca el refresh token (o todos, con "todasLasSesiones": true)
+        [Authorize]
+        [HttpPost("logout")]
+        public async Task<IActionResult> Logout([FromBody] LogoutRequestDto request)
+        {
+            var resultado = await _authLN.LogoutAsync(request.RefreshToken, UsuarioId, request.TodasLasSesiones);
+            return Responder(resultado);
         }
 
         [Authorize]
