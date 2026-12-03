@@ -16,6 +16,8 @@ builder.Services.AddDbContext<HotelDbContext>(options =>
 builder.Services.AddScoped<IAuthLN, AuthLN>();
 builder.Services.AddScoped<IHabitacionLN, HabitacionLN>();
 builder.Services.AddScoped<ITipoHabitacionLN, TipoHabitacionLN>();
+builder.Services.AddScoped<IClienteLN, ClienteLN>();
+builder.Services.AddScoped<IReservacionLN, ReservacionLN>();
 
 // 2. Autenticación JWT
 var jwtKey = builder.Configuration["Jwt:Key"]!;
