@@ -27,6 +27,7 @@ builder.Services.AddScoped<IReservacionLN, ReservacionLN>();
 builder.Services.AddScoped<IPagoLN, PagoLN>();
 builder.Services.AddScoped<IEstadiaLN, EstadiaLN>();
 builder.Services.AddScoped<IRestauranteLN, RestauranteLN>();
+builder.Services.AddScoped<IReporteLN, ReporteLN>();
 
 // Políticas del hotel (sección "Hotel": HoraCheckOut, PorcentajeLateCheckOut)
 builder.Services.AddSingleton(builder.Configuration.GetSection("Hotel").Get<PoliticasHotel>() ?? new PoliticasHotel());
