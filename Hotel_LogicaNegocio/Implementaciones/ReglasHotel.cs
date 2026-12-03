@@ -49,7 +49,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
                 .SumAsync(c => (decimal?)c.Total, ct) ?? 0m;
 
             var restaurante = await context.PedidosRestaurantes.AsNoTracking()
-               .Where(p => p.ReservacionId == reservacionId && p.CargoAhabitacion && p.Estado.Codigo != "Cancelado")
+                .Where(p => p.ReservacionId == reservacionId && p.CargoAhabitacion && p.Estado.Codigo != "Cancelado")
                 .SumAsync(p => (decimal?)p.Total, ct) ?? 0m;
 
             var pagado = await PagadoAsync(context, reservacionId, ct);

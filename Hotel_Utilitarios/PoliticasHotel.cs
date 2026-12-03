@@ -8,5 +8,11 @@ namespace Hotel_Utilitarios
 
         // Recargo por salida tardía: % de la tarifa de una noche (de todas las habitaciones de la reservación)
         public decimal PorcentajeLateCheckOut { get; set; } = 50m;
+
+        // Restaurante: recargo por servicio a la habitación (% sobre el subtotal con descuento)
+        public decimal PorcentajeRecargoRoomService { get; set; } = 10m;
+
+        // Impuesto que se aplica a los pedidos del restaurante (código de la tabla Impuestos)
+        public string CodigoImpuestoRestaurante { get; set; } = "IVA_16";
     }
 }
