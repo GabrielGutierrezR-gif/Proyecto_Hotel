@@ -15,5 +15,8 @@ namespace Hotel_Dominio.Interfaces
         Task<Respuesta<ReservacionDetalleDto>> ObtenerPorCodigoAsync(string codigo, UsuarioActualDto usuario, CancellationToken ct = default);
         Task<Respuesta<ReservacionDetalleDto>> ConfirmarAsync(int id, CambioEstadoReservacionDto request, UsuarioActualDto usuario);
         Task<Respuesta<ReservacionDetalleDto>> CancelarAsync(int id, CancelarReservacionDto request, UsuarioActualDto usuario);
+
+        // Actualiza una reservación existente (fechas, habitaciones, descuento, observaciones)
+        Task<Respuesta<ReservacionDetalleDto>> ActualizarAsync(int id, ActualizarReservacionDto request, UsuarioActualDto usuario, CancellationToken ct = default);
     }
 }

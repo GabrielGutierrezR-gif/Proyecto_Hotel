@@ -161,6 +161,60 @@ namespace Hotel_LogicaNegocio.Implementaciones
             return Respuesta<bool>.Ok(true, "Contraseña restablecida y sesiones anteriores cerradas.");
         }
 
+        public async Task<Respuesta<Paginado<AuditoriaDto>>> ListarAuditoriaAsync(FiltroAuditoriaDto filtro, CancellationToken ct = default)
+        {
+            var query = _context.Auditoria
+                .AsNoTracking()
+                .Include(a => a.Usuario)
+                .AsQueryable();
+
+            if (filtro.UsuarioId.HasValue)
+                query = query.Where(a => a.UsuarioId == filtro.UsuarioId.Value);
+
+            if (!string.IsNullOrWhiteSpace(filtro.Accion))
+            {
+                var accion = filtro.Accion.Trim();
+                query = query.Where(a => a.Accion.Contains(accion));
+            }
+
+            if (!string.IsNullOrWhiteSpace(filtro.Entidad))
+            {
+                var entidad = filtro.Entidad.Trim();
+                query = query.Where(a => a.Entidad.Contains(entidad));
+            }
+
+            if (filtro.Desde.HasValue)
+                query = query.Where(a => a.FechaUtc >= filtro.Desde.Value);
+
+            if (filtro.Hasta.HasValue)
+            {
+                var hasta = filtro.Hasta.Value.AddDays(1);
+                query = query.Where(a => a.FechaUtc < hasta);
+            }
+
+            var total = await query.CountAsync(ct);
+            var (pagina, tamano) = Paginado<AuditoriaDto>.Normalizar(filtro.Pagina, filtro.TamanoPagina);
+
+            var items = await query
+                .OrderByDescending(a => a.FechaUtc)
+                .Select(a => new AuditoriaDto
+                {
+                    Id = a.Id,
+                    UsuarioId = a.UsuarioId,
+                    Usuario = a.Usuario != null ? a.Usuario.NombreUsuario : null,
+                    Accion = a.Accion,
+                    Entidad = a.Entidad,
+                    EntidadId = a.EntidadId,
+                    FechaUtc = a.FechaUtc,
+                    Datos = a.Datos
+                })
+                .Skip((pagina - 1) * tamano)
+                .Take(tamano)
+                .ToListAsync(ct);
+
+            return Respuesta<Paginado<AuditoriaDto>>.Ok(Paginado<AuditoriaDto>.Crear(items, pagina, tamano, total));
+        }
+
         private async Task RevocarRefreshTokensActivosAsync(int usuarioId, CancellationToken ct)
         {
             var tokensActivos = await _context.RefreshTokens

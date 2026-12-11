@@ -427,7 +427,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
             return Respuesta<PedidoDto>.Ok(dto);
         }
 
-        public async Task<Respuesta<List<PedidoDto>>> ListarPedidosAsync(FiltroPedidosDto filtro)
+        public async Task<Respuesta<Paginado<PedidoDto>>> ListarPedidosAsync(FiltroPedidosDto filtro, CancellationToken ct = default)
         {
             var query = _context.PedidosRestaurantes.AsQueryable();
 
@@ -448,8 +448,15 @@ namespace Hotel_LogicaNegocio.Implementaciones
                 query = query.Where(p => p.FechaPedidoUtc < hasta);
             }
 
-            var lista = await ProyectarPedidos(query.OrderByDescending(p => p.FechaPedidoUtc)).ToListAsync();
-            return Respuesta<List<PedidoDto>>.Ok(lista);
+            var total = await query.CountAsync(ct);
+            var (pagina, tamano) = Paginado<PedidoDto>.Normalizar(filtro.Pagina, filtro.TamanoPagina);
+
+            var items = await ProyectarPedidos(query.OrderByDescending(p => p.FechaPedidoUtc))
+                .Skip((pagina - 1) * tamano)
+                .Take(tamano)
+                .ToListAsync(ct);
+
+            return Respuesta<Paginado<PedidoDto>>.Ok(Paginado<PedidoDto>.Crear(items, pagina, tamano, total));
         }
 
         public async Task<Respuesta<List<PedidoDto>>> ListarMisPedidosAsync(UsuarioActualDto usuario)

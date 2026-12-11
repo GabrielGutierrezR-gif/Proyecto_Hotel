@@ -61,6 +61,14 @@ namespace Hotel_API.Controllers
             return Responder(resultado);
         }
 
+        // PUT api/Reservaciones/5   body: { "fechaInicio": "...", "fechaFin": "...", "habitaciones": [...] }
+        [Authorize(Roles = "Admin,Supervisor,Recepcionista,Huesped")]
+        [HttpPut("{id:int}")]
+        public async Task<IActionResult> Actualizar(int id, [FromBody] ActualizarReservacionDto request, CancellationToken ct)
+        {
+            return Responder(await _reservacionLN.ActualizarAsync(id, request, UsuarioActual(), ct));
+        }
+
         // GET api/Reservaciones/codigo/RES-261202-K7QM
         [HttpGet("codigo/{codigo}")]
         public async Task<IActionResult> ObtenerPorCodigo(string codigo, CancellationToken ct)

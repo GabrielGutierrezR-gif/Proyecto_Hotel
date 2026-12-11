@@ -44,4 +44,29 @@ namespace Hotel_Dominio.DTOs
         [MaxLength(100)]
         public string NuevaPassword { get; set; } = string.Empty;
     }
+
+    // ===================== AUDITORÍA =====================
+
+    public class FiltroAuditoriaDto
+    {
+        public int? UsuarioId { get; set; }
+        public string? Accion { get; set; }
+        public string? Entidad { get; set; }
+        public DateTime? Desde { get; set; }
+        public DateTime? Hasta { get; set; }
+        public int Pagina { get; set; } = 1;
+        public int TamanoPagina { get; set; } = 20;
+    }
+
+    public class AuditoriaDto
+    {
+        public int Id { get; set; }
+        public int? UsuarioId { get; set; }
+        public string? Usuario { get; set; }
+        public string Accion { get; set; } = string.Empty;
+        public string Entidad { get; set; } = string.Empty;
+        public int EntidadId { get; set; }
+        public DateTime FechaUtc { get; set; }
+        public string? Datos { get; set; }
+    }
 }

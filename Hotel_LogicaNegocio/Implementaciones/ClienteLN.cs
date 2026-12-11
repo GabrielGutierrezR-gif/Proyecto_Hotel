@@ -46,7 +46,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
         // CONSULTAS
         // ------------------------------------------------------------------
 
-        public async Task<Respuesta<List<ClienteDto>>> ListarAsync(FiltroClientesDto filtro)
+        public async Task<Respuesta<Paginado<ClienteDto>>> ListarAsync(FiltroClientesDto filtro, CancellationToken ct = default)
         {
             var query = _context.Clientes.AsNoTracking();
 
@@ -66,28 +66,33 @@ namespace Hotel_LogicaNegocio.Implementaciones
                     c.NumeroDocumento.Contains(texto));
             }
 
-            var clientes = await query
+            var total = await query.CountAsync(ct);
+            var (pagina, tamano) = Paginado<ClienteDto>.Normalizar(filtro.Pagina, filtro.TamanoPagina);
+
+            var items = await query
                 .OrderBy(c => c.Apellidos).ThenBy(c => c.Nombres)
                 .Select(AClienteDto)
-                .ToListAsync();
+                .Skip((pagina - 1) * tamano)
+                .Take(tamano)
+                .ToListAsync(ct);
 
-            return Respuesta<List<ClienteDto>>.Ok(clientes);
+            return Respuesta<Paginado<ClienteDto>>.Ok(Paginado<ClienteDto>.Crear(items, pagina, tamano, total));
         }
 
-        public async Task<Respuesta<ClienteDto>> ObtenerPorIdAsync(int id)
+        public async Task<Respuesta<ClienteDto>> ObtenerPorIdAsync(int id, CancellationToken ct = default)
         {
             var cliente = await _context.Clientes
                 .AsNoTracking()
                 .Where(c => c.Id == id)
                 .Select(AClienteDto)
-                .FirstOrDefaultAsync();
+                .FirstOrDefaultAsync(ct);
 
             return cliente == null
                 ? Respuesta<ClienteDto>.NoEncontrado("El cliente no existe.")
                 : Respuesta<ClienteDto>.Ok(cliente);
         }
 
-        public async Task<Respuesta<ClienteDto>> BuscarPorDocumentoAsync(int tipoDocumentoId, string numeroDocumento)
+        public async Task<Respuesta<ClienteDto>> BuscarPorDocumentoAsync(int tipoDocumentoId, string numeroDocumento, CancellationToken ct = default)
         {
             var numero = LimpiarDocumento(numeroDocumento);
 
@@ -95,14 +100,14 @@ namespace Hotel_LogicaNegocio.Implementaciones
                 .AsNoTracking()
                 .Where(c => c.TipoDocumentoId == tipoDocumentoId && c.NumeroDocumento == numero)
                 .Select(AClienteDto)
-                .FirstOrDefaultAsync();
+                .FirstOrDefaultAsync(ct);
 
             return cliente == null
                 ? Respuesta<ClienteDto>.NoEncontrado("No hay ningún cliente registrado con ese documento.")
                 : Respuesta<ClienteDto>.Ok(cliente);
         }
 
-        public async Task<Respuesta<List<TipoDocumentoDto>>> ListarTiposDocumentoAsync()
+        public async Task<Respuesta<List<TipoDocumentoDto>>> ListarTiposDocumentoAsync(CancellationToken ct = default)
         {
             var tipos = await _context.TiposDocumentos
                 .AsNoTracking()
@@ -116,12 +121,12 @@ namespace Hotel_LogicaNegocio.Implementaciones
                     LongitudMinima = t.LongitudMinima,
                     LongitudMaxima = t.LongitudMaxima
                 })
-                .ToListAsync();
+                .ToListAsync(ct);
 
             return Respuesta<List<TipoDocumentoDto>>.Ok(tipos);
         }
 
-        public async Task<Respuesta<List<TipoClienteDto>>> ListarTiposClienteAsync()
+        public async Task<Respuesta<List<TipoClienteDto>>> ListarTiposClienteAsync(CancellationToken ct = default)
         {
             var tipos = await _context.TiposClientes
                 .AsNoTracking()
@@ -134,7 +139,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
                     Descripcion = t.Descripcion,
                     PorcentajeDescuentoDefault = t.PorcentajeDescuentoDefault
                 })
-                .ToListAsync();
+                .ToListAsync(ct);
 
             return Respuesta<List<TipoClienteDto>>.Ok(tipos);
         }
@@ -210,11 +215,11 @@ namespace Hotel_LogicaNegocio.Implementaciones
         // PERFIL PROPIO (huésped)
         // ------------------------------------------------------------------
 
-        public async Task<Respuesta<PerfilDto>> ObtenerPerfilAsync(int usuarioId)
+        public async Task<Respuesta<PerfilDto>> ObtenerPerfilAsync(int usuarioId, CancellationToken ct = default)
         {
             var usuario = await _context.Usuarios.AsNoTracking()
                 .Include(u => u.Rols)
-                .FirstOrDefaultAsync(u => u.Id == usuarioId);
+                .FirstOrDefaultAsync(u => u.Id == usuarioId, ct);
             if (usuario == null)
                 return Respuesta<PerfilDto>.NoEncontrado("El usuario no existe.");
 
@@ -228,7 +233,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
             };
 
             if (usuario.ClienteId != null)
-                perfil.Cliente = (await ObtenerPorIdAsync(usuario.ClienteId.Value)).Datos;
+                perfil.Cliente = (await ObtenerPorIdAsync(usuario.ClienteId.Value, ct)).Datos;
 
             return Respuesta<PerfilDto>.Ok(perfil,
                 perfil.Cliente == null ? "Completa tus datos de cliente para poder reservar." : "Perfil cargado.");

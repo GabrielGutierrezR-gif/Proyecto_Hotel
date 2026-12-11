@@ -51,5 +51,12 @@ namespace Hotel_API.Controllers
         {
             return Responder(await _usuarioLN.RestablecerPasswordAsync(id, request, UsuarioId, ct));
         }
+
+        // GET api/Usuarios/auditoria?usuarioId=5&accion=CrearPedido&desde=2026-12-01&hasta=2026-12-31&pagina=1&tamanoPagina=20
+        [HttpGet("auditoria")]
+        public async Task<IActionResult> Auditoria([FromQuery] FiltroAuditoriaDto filtro, CancellationToken ct)
+        {
+            return Responder(await _usuarioLN.ListarAuditoriaAsync(filtro, ct));
+        }
     }
 }

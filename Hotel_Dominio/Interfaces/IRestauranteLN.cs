@@ -18,7 +18,7 @@ namespace Hotel_Dominio.Interfaces
         Task<Respuesta<PedidoDto>> CrearPedidoAsync(CrearPedidoDto request, UsuarioActualDto usuario);
         Task<Respuesta<PedidoDto>> CambiarEstadoAsync(int pedidoId, CambiarEstadoPedidoDto request, UsuarioActualDto usuario, bool esCocina);
         Task<Respuesta<PedidoDto>> ObtenerPedidoAsync(int pedidoId, UsuarioActualDto usuario);
-        Task<Respuesta<List<PedidoDto>>> ListarPedidosAsync(FiltroPedidosDto filtro);
+        Task<Respuesta<Paginado<PedidoDto>>> ListarPedidosAsync(FiltroPedidosDto filtro, CancellationToken ct = default);
         Task<Respuesta<List<PedidoDto>>> ListarMisPedidosAsync(UsuarioActualDto usuario);
         Task<Respuesta<List<PedidoDto>>> ColaCocinaAsync();
     }

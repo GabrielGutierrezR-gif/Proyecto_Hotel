@@ -48,6 +48,19 @@ namespace Hotel_Dominio.DTOs
         [Required, MaxLength(300)] public string Motivo { get; set; } = string.Empty;
     }
 
+    public class ActualizarReservacionDto
+    {
+        [Required] public DateOnly FechaInicio { get; set; }
+
+        [Required] public DateOnly FechaFin { get; set; }
+
+        [MaxLength(30)] public string? CodigoDescuento { get; set; }
+
+        [MaxLength(500)] public string? Observaciones { get; set; }
+
+        [MinLength(1)] public List<HabitacionReservaRequestDto> Habitaciones { get; set; } = new();
+    }
+
     public class FiltroReservacionesDto
     {
         public string? Codigo { get; set; }

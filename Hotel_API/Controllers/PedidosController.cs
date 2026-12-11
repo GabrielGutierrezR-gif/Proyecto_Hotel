@@ -52,12 +52,12 @@ namespace Hotel_API.Controllers
             return Responder(await _restauranteLN.ColaCocinaAsync());
         }
 
-        // GET api/Pedidos?codigoEstado=Entregado&modalidad=RoomService&desde=2026-12-01&hasta=2026-12-31
+        // GET api/Pedidos?codigoEstado=Entregado&modalidad=RoomService&desde=2026-12-01&hasta=2026-12-31&pagina=1&tamanoPagina=20
         [Authorize(Roles = "Admin,Supervisor,Recepcionista,Cajero,Auditor,PersonalCocina")]
         [HttpGet]
-        public async Task<IActionResult> Listar([FromQuery] FiltroPedidosDto filtro)
+        public async Task<IActionResult> Listar([FromQuery] FiltroPedidosDto filtro, CancellationToken ct)
         {
-            return Responder(await _restauranteLN.ListarPedidosAsync(filtro));
+            return Responder(await _restauranteLN.ListarPedidosAsync(filtro, ct));
         }
 
         // GET api/Pedidos/mios   -> pedidos del huésped que inició sesión
