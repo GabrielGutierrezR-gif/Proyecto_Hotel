@@ -184,6 +184,17 @@ namespace Hotel_LogicaNegocio.Implementaciones
             foreach (var rol in roles)
                 claims.Add(new Claim(ClaimTypes.Role, rol));
 
+            // Obtener los permisos granulares asociados a los roles del usuario
+            var permisos = await _context.Roles
+                .Where(r => roles.Contains(r.Nombre))
+                .SelectMany(r => r.Permisos)
+                .Select(p => p.Codigo)
+                .Distinct()
+                .ToListAsync();
+
+            foreach (var permiso in permisos)
+                claims.Add(new Claim("permiso", permiso));
+
             var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_config["Jwt:Key"]!));
             var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 

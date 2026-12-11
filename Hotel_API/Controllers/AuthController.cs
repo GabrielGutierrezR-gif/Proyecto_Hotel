@@ -25,8 +25,8 @@ namespace Hotel_API.Controllers
             return Responder(resultado, StatusCodes.Status201Created);
         }
 
-        // Registro de personal (Recepcionista, Cajero, Supervisor, Admin...): solo Admin
-        [Authorize(Roles = "Admin")]
+        // Registro de personal (Recepcionista, Cajero, Supervisor, Admin...): requiere permiso Usuarios.Administrar
+        [Authorize(Policy = "Usuarios.Administrar")]
         [HttpPost("registro-personal")]
         public async Task<IActionResult> RegistroPersonal([FromBody] RegistroRequestDto request)
         {

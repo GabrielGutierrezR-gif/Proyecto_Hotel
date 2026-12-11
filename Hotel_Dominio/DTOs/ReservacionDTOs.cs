@@ -57,8 +57,9 @@ namespace Hotel_Dominio.DTOs
         // Reservaciones que se cruzan con este rango de fechas
         public DateOnly? Desde { get; set; }
         public DateOnly? Hasta { get; set; }
+        public int Pagina { get; set; } = 1;
+        public int TamanoPagina { get; set; } = 20;
     }
-
     // ===================== RESPUESTAS =====================
 
     public class CotizacionDto

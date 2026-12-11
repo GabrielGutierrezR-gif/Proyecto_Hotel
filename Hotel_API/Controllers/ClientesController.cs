@@ -17,43 +17,43 @@ namespace Hotel_API.Controllers
             _clienteLN = clienteLN;
         }
 
-        // GET api/Clientes?buscar=perez&tipoClienteId=1&soloActivos=true
+        // GET api/Clientes?buscar=perez&tipoClienteId=1&soloActivos=true&pagina=1&tamanoPagina=20
         [HttpGet]
-        public async Task<IActionResult> Listar([FromQuery] FiltroClientesDto filtro)
+        public async Task<IActionResult> Listar([FromQuery] FiltroClientesDto filtro, CancellationToken ct)
         {
-            return Ok(await _clienteLN.ListarAsync(filtro));
+            return Ok(await _clienteLN.ListarAsync(filtro, ct));
         }
 
         // GET api/Clientes/5
         [HttpGet("{id:int}")]
-        public async Task<IActionResult> ObtenerPorId(int id)
+        public async Task<IActionResult> ObtenerPorId(int id, CancellationToken ct)
         {
-            var resultado = await _clienteLN.ObtenerPorIdAsync(id);
+            var resultado = await _clienteLN.ObtenerPorIdAsync(id, ct);
             return Responder(resultado);
         }
 
         // GET api/Clientes/documento?tipoDocumentoId=1&numero=112345678
         [HttpGet("documento")]
-        public async Task<IActionResult> BuscarPorDocumento([FromQuery] int tipoDocumentoId, [FromQuery] string numero)
+        public async Task<IActionResult> BuscarPorDocumento([FromQuery] int tipoDocumentoId, [FromQuery] string numero, CancellationToken ct)
         {
-            var resultado = await _clienteLN.BuscarPorDocumentoAsync(tipoDocumentoId, numero);
+            var resultado = await _clienteLN.BuscarPorDocumentoAsync(tipoDocumentoId, numero, ct);
             return Responder(resultado);
         }
 
         // GET api/Clientes/tipos-documento
         [AllowAnonymous]
         [HttpGet("tipos-documento")]
-        public async Task<IActionResult> TiposDocumento()
+        public async Task<IActionResult> TiposDocumento(CancellationToken ct)
         {
-            return Ok(await _clienteLN.ListarTiposDocumentoAsync());
+            return Ok(await _clienteLN.ListarTiposDocumentoAsync(ct));
         }
 
         // GET api/Clientes/tipos-cliente
         [AllowAnonymous]
         [HttpGet("tipos-cliente")]
-        public async Task<IActionResult> TiposCliente()
+        public async Task<IActionResult> TiposCliente(CancellationToken ct)
         {
-            return Ok(await _clienteLN.ListarTiposClienteAsync());
+            return Ok(await _clienteLN.ListarTiposClienteAsync(ct));
         }
 
         // POST api/Clientes

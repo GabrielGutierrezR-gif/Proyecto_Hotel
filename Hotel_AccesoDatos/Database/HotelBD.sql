@@ -1,4 +1,3 @@
-
 -- 2. Crear la base de datos limpia
 CREATE DATABASE HotelDB;
 GO

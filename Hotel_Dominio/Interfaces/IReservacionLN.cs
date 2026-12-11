@@ -9,10 +9,10 @@ namespace Hotel_Dominio.Interfaces
         Task<Respuesta<CotizacionDto>> CotizarAsync(ReservacionRequestDto request, UsuarioActualDto usuario);
 
         Task<Respuesta<ReservacionDetalleDto>> CrearAsync(ReservacionRequestDto request, UsuarioActualDto usuario);
-        Task<Respuesta<List<ReservacionResumenDto>>> ListarAsync(FiltroReservacionesDto filtro);
-        Task<Respuesta<List<ReservacionResumenDto>>> ListarMiasAsync(UsuarioActualDto usuario);
-        Task<Respuesta<ReservacionDetalleDto>> ObtenerPorIdAsync(int id, UsuarioActualDto usuario);
-        Task<Respuesta<ReservacionDetalleDto>> ObtenerPorCodigoAsync(string codigo, UsuarioActualDto usuario);
+        Task<Respuesta<Paginado<ReservacionResumenDto>>> ListarAsync(FiltroReservacionesDto filtro, CancellationToken ct = default);
+        Task<Respuesta<List<ReservacionResumenDto>>> ListarMiasAsync(UsuarioActualDto usuario, CancellationToken ct = default);
+        Task<Respuesta<ReservacionDetalleDto>> ObtenerPorIdAsync(int id, UsuarioActualDto usuario, CancellationToken ct = default);
+        Task<Respuesta<ReservacionDetalleDto>> ObtenerPorCodigoAsync(string codigo, UsuarioActualDto usuario, CancellationToken ct = default);
         Task<Respuesta<ReservacionDetalleDto>> ConfirmarAsync(int id, CambioEstadoReservacionDto request, UsuarioActualDto usuario);
         Task<Respuesta<ReservacionDetalleDto>> CancelarAsync(int id, CancelarReservacionDto request, UsuarioActualDto usuario);
     }

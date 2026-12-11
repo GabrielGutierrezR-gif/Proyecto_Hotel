@@ -20,6 +20,7 @@ builder.Services.AddDbContext<HotelDbContext>(options =>
 
 // 2. Servicios (Lógica de negocio e infraestructura)
 builder.Services.AddScoped<IAuthLN, AuthLN>();
+builder.Services.AddScoped<IUsuarioLN, UsuarioLN>();
 builder.Services.AddScoped<IHabitacionLN, HabitacionLN>();
 builder.Services.AddScoped<ITipoHabitacionLN, TipoHabitacionLN>();
 builder.Services.AddScoped<IClienteLN, ClienteLN>();
@@ -82,7 +83,31 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 
-builder.Services.AddAuthorization();
+// Políticas granulares basadas en los permisos de BD (claim "permiso")
+string[] permisosSistema =
+{
+    "Usuarios.Administrar",
+    "Habitaciones.Gestionar",
+    "Habitaciones.Estado",
+    "Clientes.Gestionar",
+    "Reservaciones.Confirmar",
+    "Pagos.Registrar",
+    "Pagos.Reversar",
+    "Estadias.CheckIn",
+    "Estadias.CheckOut",
+    "Estadias.Ajustes",
+    "Restaurante.Menu",
+    "Restaurante.Cocina",
+    "Reportes.Ver"
+};
+
+builder.Services.AddAuthorization(options =>
+{
+    foreach (var permiso in permisosSistema)
+    {
+        options.AddPolicy(permiso, policy => policy.RequireClaim("permiso", permiso));
+    }
+});
 
 // 4. CORS restrictivo: solo los orígenes de Angular e Ionic (se pueden cambiar en appsettings "Cors:Origenes")
 var origenes = builder.Configuration.GetSection("Cors:Origenes").Get<string[]>()
