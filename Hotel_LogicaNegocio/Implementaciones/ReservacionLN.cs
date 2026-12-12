@@ -5,6 +5,7 @@ using Hotel_Dominio.DTOs;
 using Hotel_Dominio.Interfaces;
 using Hotel_Utilitarios;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Configuration;
 
 namespace Hotel_LogicaNegocio.Implementaciones
@@ -384,7 +385,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
                 Habitaciones = request.Habitaciones
             };
 
-            var calculo = await CalcularAsync(cotizarRequest, usuario, ct);
+            var calculo = await CalcularAsync(cotizarRequest, usuario, id, ct);
             if (calculo.Errores.Count > 0)
                 return Respuesta<ReservacionDetalleDto>.Error("No se pudo recalcular la reservación.", calculo.Errores);
 
@@ -519,7 +520,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
             public List<LineaCalculada> Lineas { get; } = new();
         }
 
-        private async Task<ResultadoCalculo> CalcularAsync(ReservacionRequestDto request, UsuarioActualDto usuario, CancellationToken ct = default)
+        private async Task<ResultadoCalculo> CalcularAsync(ReservacionRequestDto request, UsuarioActualDto usuario, int? excluirReservacionId = null, CancellationToken ct = default)
         {
             var res = new ResultadoCalculo();
             var hoy = DateOnly.FromDateTime(DateTime.Today);
@@ -587,6 +588,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
 
             var ocupadas = await _context.ReservacionHabitaciones.AsNoTracking()
                 .Where(rh => idsHabitacion.Contains(rh.HabitacionId)
+                          && (excluirReservacionId == null || rh.ReservacionId != excluirReservacionId.Value)
                           && rh.Reservacion.FechaInicio < request.FechaFin
                           && request.FechaInicio < rh.Reservacion.FechaFin
                           && !ReservacionesQueLiberan.Contains(rh.Reservacion.Estado.Codigo))
@@ -853,10 +855,27 @@ namespace Hotel_LogicaNegocio.Implementaciones
         // Código legible con prefijo y correlativo: HOT-2026-12-00001 (usa la secuencia SeqReservacion de la BD)
         private async Task<string> GenerarCodigoAsync(CancellationToken ct = default)
         {
-            var correlativo = await _context.Database
-                .SqlQueryRaw<int>("SELECT NEXT VALUE FOR SeqReservacion AS [Value]")
-                .SingleAsync(ct);
-            return $"HOT-{DateTime.UtcNow:yyyy}-{DateTime.UtcNow:MM}-{correlativo:D5}";
+            // NEXT VALUE FOR no está permitido dentro de subqueries, por lo que se ejecuta
+            // directamente con DbCommand.ExecuteScalarAsync en lugar de SqlQueryRaw.
+            var connection = _context.Database.GetDbConnection();
+            var connectionWasOpen = connection.State == ConnectionState.Open;
+            if (!connectionWasOpen)
+                await connection.OpenAsync(ct);
+
+            try
+            {
+                using var command = connection.CreateCommand();
+                command.CommandText = "SELECT NEXT VALUE FOR SeqReservacion AS [Value]";
+                command.Transaction = _context.Database.CurrentTransaction?.GetDbTransaction();
+                var resultado = await command.ExecuteScalarAsync(ct);
+                var correlativo = Convert.ToInt32(resultado);
+                return $"HOT-{DateTime.UtcNow:yyyy}-{DateTime.UtcNow:MM}-{correlativo:D5}";
+            }
+            finally
+            {
+                if (!connectionWasOpen)
+                    connection.Close();
+            }
         }
 
         private async Task<Respuesta<ReservacionDetalleDto>> CambiarEstadoAsync(
