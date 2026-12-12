@@ -17,10 +17,11 @@ namespace Hotel_API.Controllers
             _estadiaLN = estadiaLN;
         }
 
-        private bool EsSupervisorOAdmin => User.IsInRole("Admin") || User.IsInRole("Supervisor");
+        private bool PuedeHacerAjustes =>
+            User.HasClaim("permiso", "Estadias.Ajustes") || User.IsInRole("Admin") || User.IsInRole("Supervisor");
 
         // POST api/Estadias/checkin   body: { "reservacionId": 1, "identidadVerificada": true }
-        [Authorize(Roles = "Admin,Recepcionista,Supervisor")]
+        [Authorize(Policy = "Estadias.CheckIn")]
         [HttpPost("checkin")]
         public async Task<IActionResult> CheckIn([FromBody] CheckInDto request)
         {
@@ -35,11 +36,11 @@ namespace Hotel_API.Controllers
         }
 
         // POST api/Estadias/checkout   body: { "reservacionId": 1, "cobrarLateCheckOut": true }
-        [Authorize(Roles = "Admin,Recepcionista,Supervisor")]
+        [Authorize(Policy = "Estadias.CheckOut")]
         [HttpPost("checkout")]
         public async Task<IActionResult> CheckOut([FromBody] CheckOutDto request)
         {
-            return Responder(await _estadiaLN.CheckOutAsync(request, UsuarioActual(), EsSupervisorOAdmin));
+            return Responder(await _estadiaLN.CheckOutAsync(request, UsuarioActual(), PuedeHacerAjustes));
         }
 
         // GET api/Estadias/activas   -> huéspedes que están en el hotel ahora
@@ -64,7 +65,7 @@ namespace Hotel_API.Controllers
         [HttpPost("reservacion/{reservacionId:int}/cargos")]
         public async Task<IActionResult> RegistrarCargo(int reservacionId, [FromBody] RegistrarCargoDto request)
         {
-            return Responder(await _estadiaLN.RegistrarCargoAsync(reservacionId, request, UsuarioActual(), EsSupervisorOAdmin),
+            return Responder(await _estadiaLN.RegistrarCargoAsync(reservacionId, request, UsuarioActual(), PuedeHacerAjustes),
                 StatusCodes.Status201Created);
         }
 

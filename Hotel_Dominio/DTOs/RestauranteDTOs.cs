@@ -94,6 +94,8 @@ namespace Hotel_Dominio.DTOs
         public int? ReservacionId { get; set; }
         public DateOnly? Desde { get; set; }
         public DateOnly? Hasta { get; set; }
+        public int Pagina { get; set; } = 1;
+        public int TamanoPagina { get; set; } = 20;
     }
 
     // ===================== PEDIDOS: RESPUESTAS =====================

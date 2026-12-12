@@ -19,7 +19,7 @@ namespace Hotel_API.Controllers
 
         // POST api/Pagos
         // body: { "reservacionId": 1, "monto": 130.94, "metodoPago": "Tarjeta", "referencia": "AUT-55821", "ultimosCuatro": "4242" }
-        [Authorize(Roles = "Admin,Recepcionista,Cajero")]
+        [Authorize(Policy = "Pagos.Registrar")]
         [HttpPost]
         public async Task<IActionResult> Registrar([FromBody] RegistrarPagoDto request)
         {
@@ -28,7 +28,7 @@ namespace Hotel_API.Controllers
         }
 
         // POST api/Pagos/5/reverso   body: { "motivo": "Cobro duplicado" }
-        [Authorize(Roles = "Admin,Supervisor")]
+        [Authorize(Policy = "Pagos.Reversar")]
         [HttpPost("{id:int}/reverso")]
         public async Task<IActionResult> Reversar(int id, [FromBody] ReversarPagoDto request)
         {

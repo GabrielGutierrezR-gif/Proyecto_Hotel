@@ -37,40 +37,47 @@ namespace Hotel_API.Controllers
             return CreatedAtAction(nameof(ObtenerPorId), new { id = resultado.Datos!.Id }, resultado);
         }
 
-        // GET api/Reservaciones?codigoEstado=Confirmada&desde=2026-12-01&hasta=2026-12-31&clienteId=3
+// GET api/Reservaciones?codigoEstado=Confirmada&desde=2026-12-01&hasta=2026-12-31&clienteId=3&pagina=1&tamanoPagina=20
         [Authorize(Roles = "Admin,Supervisor,Recepcionista,Cajero,Auditor")]
         [HttpGet]
-        public async Task<IActionResult> Listar([FromQuery] FiltroReservacionesDto filtro)
+        public async Task<IActionResult> Listar([FromQuery] FiltroReservacionesDto filtro, CancellationToken ct)
         {
-            return Ok(await _reservacionLN.ListarAsync(filtro));
+            return Ok(await _reservacionLN.ListarAsync(filtro, ct));
         }
 
         // GET api/Reservaciones/mias   -> reservaciones del huésped que inició sesión
         [HttpGet("mias")]
-        public async Task<IActionResult> Mias()
+        public async Task<IActionResult> Mias(CancellationToken ct)
         {
-            var resultado = await _reservacionLN.ListarMiasAsync(UsuarioActual());
+            var resultado = await _reservacionLN.ListarMiasAsync(UsuarioActual(), ct);
             return Responder(resultado);
         }
 
         // GET api/Reservaciones/5
         [HttpGet("{id:int}")]
-        public async Task<IActionResult> ObtenerPorId(int id)
+        public async Task<IActionResult> ObtenerPorId(int id, CancellationToken ct)
         {
-            var resultado = await _reservacionLN.ObtenerPorIdAsync(id, UsuarioActual());
+            var resultado = await _reservacionLN.ObtenerPorIdAsync(id, UsuarioActual(), ct);
             return Responder(resultado);
+        }
+
+        // PUT api/Reservaciones/5   body: { "fechaInicio": "...", "fechaFin": "...", "habitaciones": [...] }
+        [Authorize(Roles = "Admin,Supervisor,Recepcionista,Huesped")]
+        [HttpPut("{id:int}")]
+        public async Task<IActionResult> Actualizar(int id, [FromBody] ActualizarReservacionDto request, CancellationToken ct)
+        {
+            return Responder(await _reservacionLN.ActualizarAsync(id, request, UsuarioActual(), ct));
         }
 
         // GET api/Reservaciones/codigo/RES-261202-K7QM
         [HttpGet("codigo/{codigo}")]
-        public async Task<IActionResult> ObtenerPorCodigo(string codigo)
+        public async Task<IActionResult> ObtenerPorCodigo(string codigo, CancellationToken ct)
         {
-            var resultado = await _reservacionLN.ObtenerPorCodigoAsync(codigo, UsuarioActual());
+            var resultado = await _reservacionLN.ObtenerPorCodigoAsync(codigo, UsuarioActual(), ct);
             return Responder(resultado);
         }
-
         // PATCH api/Reservaciones/5/confirmar   body: { "motivo": "Pagó anticipo en efectivo" }
-        [Authorize(Roles = "Admin,Supervisor,Recepcionista,Cajero")]
+        [Authorize(Policy = "Reservaciones.Confirmar")]
         [HttpPatch("{id:int}/confirmar")]
         public async Task<IActionResult> Confirmar(int id, [FromBody] CambioEstadoReservacionDto request)
         {

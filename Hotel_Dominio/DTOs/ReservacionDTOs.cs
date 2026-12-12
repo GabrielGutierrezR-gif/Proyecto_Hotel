@@ -48,6 +48,19 @@ namespace Hotel_Dominio.DTOs
         [Required, MaxLength(300)] public string Motivo { get; set; } = string.Empty;
     }
 
+    public class ActualizarReservacionDto
+    {
+        [Required] public DateOnly FechaInicio { get; set; }
+
+        [Required] public DateOnly FechaFin { get; set; }
+
+        [MaxLength(30)] public string? CodigoDescuento { get; set; }
+
+        [MaxLength(500)] public string? Observaciones { get; set; }
+
+        [MinLength(1)] public List<HabitacionReservaRequestDto> Habitaciones { get; set; } = new();
+    }
+
     public class FiltroReservacionesDto
     {
         public string? Codigo { get; set; }
@@ -57,8 +70,9 @@ namespace Hotel_Dominio.DTOs
         // Reservaciones que se cruzan con este rango de fechas
         public DateOnly? Desde { get; set; }
         public DateOnly? Hasta { get; set; }
+        public int Pagina { get; set; } = 1;
+        public int TamanoPagina { get; set; } = 20;
     }
-
     // ===================== RESPUESTAS =====================
 
     public class CotizacionDto

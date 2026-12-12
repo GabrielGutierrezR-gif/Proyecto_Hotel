@@ -5,6 +5,7 @@ using Hotel_Dominio.DTOs;
 using Hotel_Dominio.Interfaces;
 using Hotel_Utilitarios;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Configuration;
 
 namespace Hotel_LogicaNegocio.Implementaciones
@@ -176,7 +177,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
         // CONSULTAS
         // ==================================================================
 
-        public async Task<Respuesta<List<ReservacionResumenDto>>> ListarAsync(FiltroReservacionesDto filtro)
+        public async Task<Respuesta<Paginado<ReservacionResumenDto>>> ListarAsync(FiltroReservacionesDto filtro, CancellationToken ct = default)
         {
             var query = _context.Reservaciones.AsNoTracking();
 
@@ -195,35 +196,43 @@ namespace Hotel_LogicaNegocio.Implementaciones
             if (filtro.Hasta.HasValue)
                 query = query.Where(r => r.FechaInicio <= filtro.Hasta.Value);
 
-            var lista = await ProyectarResumen(query.OrderByDescending(r => r.FechaInicio)).ToListAsync();
-            return Respuesta<List<ReservacionResumenDto>>.Ok(lista);
+            var total = await query.CountAsync(ct);
+            var (p, t) = Paginado<ReservacionResumenDto>.Normalizar(filtro.Pagina, filtro.TamanoPagina);
+
+            var items = await ProyectarResumen(query
+                    .OrderByDescending(r => r.FechaInicio)
+                    .Skip((p - 1) * t)
+                    .Take(t))
+                .ToListAsync(ct);
+
+            return Respuesta<Paginado<ReservacionResumenDto>>.Ok(Paginado<ReservacionResumenDto>.Crear(items, p, t, total));
         }
 
-        public async Task<Respuesta<List<ReservacionResumenDto>>> ListarMiasAsync(UsuarioActualDto usuario)
+        public async Task<Respuesta<List<ReservacionResumenDto>>> ListarMiasAsync(UsuarioActualDto usuario, CancellationToken ct = default)
         {
-            var clienteId = await ObtenerClienteDelUsuarioAsync(usuario.UsuarioId);
+            var clienteId = await ObtenerClienteDelUsuarioAsync(usuario.UsuarioId, ct);
             if (clienteId == null)
                 return Respuesta<List<ReservacionResumenDto>>.Error("Tu usuario no tiene un cliente asociado.");
 
             var lista = await ProyectarResumen(_context.Reservaciones.AsNoTracking()
                     .Where(r => r.ClienteId == clienteId.Value)
                     .OrderByDescending(r => r.FechaInicio))
-                .ToListAsync();
+                .ToListAsync(ct);
 
             return Respuesta<List<ReservacionResumenDto>>.Ok(lista);
         }
 
-        public async Task<Respuesta<ReservacionDetalleDto>> ObtenerPorIdAsync(int id, UsuarioActualDto usuario)
+        public async Task<Respuesta<ReservacionDetalleDto>> ObtenerPorIdAsync(int id, UsuarioActualDto usuario, CancellationToken ct = default)
         {
-            var detalle = await ObtenerDetalleAsync(r => r.Id == id);
-            return await ValidarAccesoAsync(detalle, usuario);
+            var detalle = await ObtenerDetalleAsync(r => r.Id == id, ct);
+            return await ValidarAccesoAsync(detalle, usuario, ct);
         }
 
-        public async Task<Respuesta<ReservacionDetalleDto>> ObtenerPorCodigoAsync(string codigo, UsuarioActualDto usuario)
+        public async Task<Respuesta<ReservacionDetalleDto>> ObtenerPorCodigoAsync(string codigo, UsuarioActualDto usuario, CancellationToken ct = default)
         {
             var limpio = (codigo ?? string.Empty).Trim().ToUpperInvariant();
-            var detalle = await ObtenerDetalleAsync(r => r.Codigo == limpio);
-            return await ValidarAccesoAsync(detalle, usuario);
+            var detalle = await ObtenerDetalleAsync(r => r.Codigo == limpio, ct);
+            return await ValidarAccesoAsync(detalle, usuario, ct);
         }
 
         // ==================================================================
@@ -290,6 +299,190 @@ namespace Hotel_LogicaNegocio.Implementaciones
             reservacion.MotivoCancelacion = request.Motivo.Trim();
             return await CambiarEstadoAsync(reservacion, EstadoCancelada, request.Motivo.Trim(), usuario.UsuarioId);
         }
+        // ==================================================================
+        // ACTUALIZAR
+        // ==================================================================
+
+        public async Task<Respuesta<ReservacionDetalleDto>> ActualizarAsync(int id, ActualizarReservacionDto request, UsuarioActualDto usuario, CancellationToken ct = default)
+        {
+            var reservacion = await _context.Reservaciones
+                .Include(r => r.Estado)
+                .Include(r => r.ReservacionHabitaciones)
+                .Include(r => r.HuespedesReservacions)
+                .FirstOrDefaultAsync(r => r.Id == id, ct);
+
+            if (reservacion == null)
+                return Respuesta<ReservacionDetalleDto>.NoEncontrado("La reservación no existe.");
+
+            var estadoActual = reservacion.Estado.Codigo;
+            if (estadoActual != EstadoPendiente && estadoActual != EstadoConfirmada)
+                return Respuesta<ReservacionDetalleDto>.Error(
+                    $"No se puede editar una reservación en estado '{reservacion.Estado.Nombre}'.");
+
+            if (!usuario.EsPersonal)
+            {
+                var clienteId = await ObtenerClienteDelUsuarioAsync(usuario.UsuarioId, ct);
+                if (clienteId != reservacion.ClienteId)
+                    return Respuesta<ReservacionDetalleDto>.NoEncontrado("La reservación no existe.");
+            }
+
+            var hoy = DateOnly.FromDateTime(DateTime.Today);
+            if (request.FechaFin <= request.FechaInicio)
+                return Respuesta<ReservacionDetalleDto>.Error("La fecha de salida debe ser posterior a la fecha de entrada.");
+            if (request.FechaInicio < hoy)
+                return Respuesta<ReservacionDetalleDto>.Error("La fecha de entrada no puede ser en el pasado.");
+
+            var noches = request.FechaFin.DayNumber - request.FechaInicio.DayNumber;
+            if (noches > MaximoNoches)
+                return Respuesta<ReservacionDetalleDto>.Error($"Una reservación no puede pasar de {MaximoNoches} noches.");
+
+            var idsHabitacion = request.Habitaciones.Select(h => h.HabitacionId).ToList();
+            if (idsHabitacion.Count == 0)
+                return Respuesta<ReservacionDetalleDto>.Error("Debes elegir al menos una habitación.");
+            if (idsHabitacion.Count != idsHabitacion.Distinct().Count())
+                return Respuesta<ReservacionDetalleDto>.Error("Hay habitaciones repetidas en la reservación.");
+
+            var habitaciones = await _context.Habitaciones.AsNoTracking()
+                .Include(h => h.TipoHabitacion)
+                .Include(h => h.Estado)
+                .Where(h => idsHabitacion.Contains(h.Id))
+                .ToListAsync(ct);
+
+            foreach (var idFaltante in idsHabitacion.Where(x => habitaciones.All(h => h.Id != x)))
+                return Respuesta<ReservacionDetalleDto>.Error($"La habitación con Id {idFaltante} no existe.");
+
+            foreach (var h in habitaciones)
+            {
+                if (!h.Activo || !h.TipoHabitacion.Activo)
+                    return Respuesta<ReservacionDetalleDto>.Error($"La habitación {h.Numero} no está activa.");
+                else if (EstadosHabitacionNoReservables.Contains(h.Estado.Codigo))
+                    return Respuesta<ReservacionDetalleDto>.Error($"La habitación {h.Numero} está '{h.Estado.Nombre}' y no se puede reservar.");
+            }
+
+            var ocupadas = await _context.ReservacionHabitaciones.AsNoTracking()
+                .Where(rh => idsHabitacion.Contains(rh.HabitacionId)
+                          && rh.ReservacionId != id
+                          && rh.Reservacion.FechaInicio < request.FechaFin
+                          && request.FechaInicio < rh.Reservacion.FechaFin
+                          && !ReservacionesQueLiberan.Contains(rh.Reservacion.Estado.Codigo))
+                .Select(rh => rh.Habitacion.Numero)
+                .Distinct()
+                .ToListAsync(ct);
+
+            if (ocupadas.Count > 0)
+                return Respuesta<ReservacionDetalleDto>.Conflicto(
+                    "Una o más habitaciones ya no están disponibles en esas fechas.",
+                    ocupadas.Select(n => $"Habitación {n} ocupada.").ToList());
+
+            var cotizarRequest = new ReservacionRequestDto
+            {
+                ClienteId = usuario.EsPersonal ? reservacion.ClienteId : null,
+                FechaInicio = request.FechaInicio,
+                FechaFin = request.FechaFin,
+                TitularSeHospeda = true,
+                CodigoDescuento = request.CodigoDescuento,
+                Observaciones = request.Observaciones,
+                Habitaciones = request.Habitaciones
+            };
+
+            var calculo = await CalcularAsync(cotizarRequest, usuario, id, ct);
+            if (calculo.Errores.Count > 0)
+                return Respuesta<ReservacionDetalleDto>.Error("No se pudo recalcular la reservación.", calculo.Errores);
+
+            var cot = calculo.Cotizacion;
+
+            reservacion.FechaInicio = cot.FechaInicio;
+            reservacion.FechaFin = cot.FechaFin;
+            reservacion.TipoClienteId = calculo.Cliente!.TipoClienteId;
+            reservacion.TemporadaId = calculo.TemporadaId;
+            reservacion.DescuentoId = calculo.DescuentoId;
+            reservacion.ImpuestoId = calculo.ImpuestoId;
+            reservacion.Subtotal = cot.Subtotal;
+            reservacion.MontoDescuento = cot.MontoDescuento;
+            reservacion.MontoImpuestos = cot.MontoImpuestos;
+            reservacion.Total = cot.Total;
+            reservacion.AnticipoRequerido = cot.AnticipoRequerido;
+            reservacion.Observaciones = string.IsNullOrWhiteSpace(request.Observaciones) ? null : request.Observaciones.Trim();
+
+            _context.ReservacionHabitaciones.RemoveRange(reservacion.ReservacionHabitaciones);
+            _context.HuespedesReservacions.RemoveRange(reservacion.HuespedesReservacions);
+            reservacion.ReservacionHabitaciones.Clear();
+            reservacion.HuespedesReservacions.Clear();
+
+            foreach (var linea in calculo.Lineas)
+            {
+                var h = linea.Cotizada;
+                reservacion.ReservacionHabitaciones.Add(new ReservacionHabitacione
+                {
+                    ReservacionId = reservacion.Id,
+                    HabitacionId = h.HabitacionId,
+                    TipoClienteId = calculo.Cliente.TipoClienteId,
+                    ClienteResponsableId = calculo.Cliente.Id,
+                    TarifaBaseHabitacion = h.TarifaBaseHabitacion,
+                    AjusteTemporada = h.AjusteTemporada,
+                    CargoHuespedesAdicionales = h.CargoHuespedesAdicionales,
+                    TarifaFinalNoche = h.TarifaFinalNoche
+                });
+
+                var requestHab = request.Habitaciones.FirstOrDefault(rh => rh.HabitacionId == h.HabitacionId);
+                if (requestHab != null)
+                {
+                    foreach (var huesped in requestHab.Huespedes)
+                    {
+                        var docLimpio = ClienteLN.LimpiarDocumento(huesped.NumeroDocumento);
+                        var hueCalculado = linea.Huespedes.FirstOrDefault(lh =>
+                            lh.NumeroDocumento == docLimpio &&
+                            lh.Nombres == huesped.Nombres.Trim() &&
+                            lh.Apellidos == huesped.Apellidos.Trim());
+                        reservacion.HuespedesReservacions.Add(new HuespedesReservacion
+                        {
+                            ReservacionId = reservacion.Id,
+                            HabitacionId = h.HabitacionId,
+                            ClienteTitularReferenteId = calculo.Cliente.Id,
+                            TipoDocumentoId = huesped.TipoDocumentoId,
+                            NumeroDocumento = docLimpio,
+                            Nombres = huesped.Nombres.Trim(),
+                            Apellidos = huesped.Apellidos.Trim(),
+                            FechaNacimiento = huesped.FechaNacimiento,
+                            PoliticaEdadId = hueCalculado?.PoliticaEdadId ?? 0,
+                            TarifaAplicadaHuesped = hueCalculado?.Tarifa ?? 0m
+                        });
+                    }
+                }
+            }
+
+            reservacion.HistorialReservacions.Add(new HistorialReservacion
+            {
+                ReservacionId = reservacion.Id,
+                EstadoAnteriorId = reservacion.EstadoId,
+                EstadoNuevoId = reservacion.EstadoId,
+                UsuarioId = usuario.UsuarioId,
+                Motivo = "Reservación actualizada",
+                FechaUtc = DateTime.UtcNow
+            });
+
+            ReglasHotel.Auditar(_context, usuario.UsuarioId, "ActualizarReservacion", "Reservaciones", reservacion.Id,
+                $"Fechas {reservacion.FechaInicio:yyyy-MM-dd} a {reservacion.FechaFin:yyyy-MM-dd}; Total {reservacion.Total:N2}");
+
+            try
+            {
+                await _context.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return Respuesta<ReservacionDetalleDto>.Conflicto("Otra persona modificó esta reservación al mismo tiempo. Vuelve a intentarlo.");
+            }
+            catch (DbUpdateException)
+            {
+                return Respuesta<ReservacionDetalleDto>.Error("No se pudo guardar la actualización de la reservación.");
+            }
+
+            var actualizada = await ObtenerDetalleAsync(r => r.Id == reservacion.Id, ct);
+            if (actualizada == null)
+                return Respuesta<ReservacionDetalleDto>.Error("La reservación actualizada no se pudo recuperar.");
+            return Respuesta<ReservacionDetalleDto>.Ok(actualizada!,
+                $"Reservación actualizada. Total: {reservacion.Total:N2}.");
+        }
 
         // ==================================================================
         // CÁLCULO (lo usan Cotizar y Crear)
@@ -327,7 +520,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
             public List<LineaCalculada> Lineas { get; } = new();
         }
 
-        private async Task<ResultadoCalculo> CalcularAsync(ReservacionRequestDto request, UsuarioActualDto usuario)
+        private async Task<ResultadoCalculo> CalcularAsync(ReservacionRequestDto request, UsuarioActualDto usuario, int? excluirReservacionId = null, CancellationToken ct = default)
         {
             var res = new ResultadoCalculo();
             var hoy = DateOnly.FromDateTime(DateTime.Today);
@@ -335,7 +528,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
             // ---------- 1. Cliente titular ----------
             int? clienteId = usuario.EsPersonal
                 ? request.ClienteId
-                : await ObtenerClienteDelUsuarioAsync(usuario.UsuarioId);
+                : await ObtenerClienteDelUsuarioAsync(usuario.UsuarioId, ct);
 
             if (clienteId == null)
             {
@@ -347,7 +540,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
 
             res.Cliente = await _context.Clientes.AsNoTracking()
                 .Include(c => c.TipoCliente)
-                .FirstOrDefaultAsync(c => c.Id == clienteId.Value);
+                .FirstOrDefaultAsync(c => c.Id == clienteId.Value, ct);
 
             if (res.Cliente == null || !res.Cliente.Activo)
             {
@@ -380,7 +573,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
                 .Include(h => h.TipoHabitacion)
                 .Include(h => h.Estado)
                 .Where(h => idsHabitacion.Contains(h.Id))
-                .ToListAsync();
+                .ToListAsync(ct);
 
             foreach (var idFaltante in idsHabitacion.Where(x => habitaciones.All(h => h.Id != x)))
                 res.Errores.Add($"La habitación con Id {idFaltante} no existe.");
@@ -395,12 +588,13 @@ namespace Hotel_LogicaNegocio.Implementaciones
 
             var ocupadas = await _context.ReservacionHabitaciones.AsNoTracking()
                 .Where(rh => idsHabitacion.Contains(rh.HabitacionId)
+                          && (excluirReservacionId == null || rh.ReservacionId != excluirReservacionId.Value)
                           && rh.Reservacion.FechaInicio < request.FechaFin
                           && request.FechaInicio < rh.Reservacion.FechaFin
                           && !ReservacionesQueLiberan.Contains(rh.Reservacion.Estado.Codigo))
                 .Select(rh => rh.Habitacion.Numero)
                 .Distinct()
-                .ToListAsync();
+                .ToListAsync(ct);
 
             foreach (var numero in ocupadas)
                 res.Errores.Add($"La habitación {numero} ya está reservada en esas fechas.");
@@ -409,8 +603,8 @@ namespace Hotel_LogicaNegocio.Implementaciones
                 return res;
 
             // ---------- 4. Huéspedes ----------
-            var tiposDocumento = await _context.TiposDocumentos.AsNoTracking().Where(t => t.Activo).ToListAsync();
-            var politicas = await _context.PoliticasEdads.AsNoTracking().Where(p => p.Activo).ToListAsync();
+            var tiposDocumento = await _context.TiposDocumentos.AsNoTracking().Where(t => t.Activo).ToListAsync(ct);
+            var politicas = await _context.PoliticasEdads.AsNoTracking().Where(p => p.Activo).ToListAsync(ct);
 
             var huespedesPorHabitacion = request.Habitaciones
                 .Select(h => h.Huespedes.Select(x => new HuespedRequestDto
@@ -472,7 +666,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
             var temporadas = await _context.Temporadas.AsNoTracking()
                 .Where(t => t.Activo && t.FechaInicio <= ultimaNoche && t.FechaFin >= request.FechaInicio)
                 .OrderBy(t => t.FechaInicio)
-                .ToListAsync();
+                .ToListAsync(ct);
 
             var nochesPorTemporada = new Dictionary<int, int>();
 
@@ -579,7 +773,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
             if (!string.IsNullOrWhiteSpace(request.CodigoDescuento))
             {
                 var codigo = request.CodigoDescuento.Trim().ToUpperInvariant();
-                var descuento = await _context.Descuentos.AsNoTracking().FirstOrDefaultAsync(d => d.Codigo == codigo);
+                var descuento = await _context.Descuentos.AsNoTracking().FirstOrDefaultAsync(d => d.Codigo == codigo, ct);
 
                 if (descuento == null || !descuento.Activo)
                     res.Errores.Add($"El código de descuento '{codigo}' no existe.");
@@ -600,7 +794,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
 
             // ---------- 8. Impuesto ----------
             var impuesto = await _context.Impuestos.AsNoTracking()
-                .FirstOrDefaultAsync(x => x.Codigo == _codigoImpuesto && x.Activo && x.AplicaHospedaje);
+                .FirstOrDefaultAsync(x => x.Codigo == _codigoImpuesto && x.Activo && x.AplicaHospedaje, ct);
             if (impuesto == null)
                 res.Errores.Add($"No se encontró el impuesto '{_codigoImpuesto}' para hospedaje.");
 
@@ -646,31 +840,48 @@ namespace Hotel_LogicaNegocio.Implementaciones
 
         private static decimal Redondear(decimal valor) => Math.Round(valor, 2, MidpointRounding.AwayFromZero);
 
-        private Task<Estado?> ObtenerEstadoReservacionAsync(string codigo) =>
-            _context.Estados.FirstOrDefaultAsync(e => e.Entidad == EntidadReservacion && e.Codigo == codigo);
+        private Task<Estado?> ObtenerEstadoReservacionAsync(string codigo, CancellationToken ct = default) =>
+            _context.Estados.FirstOrDefaultAsync(e => e.Entidad == EntidadReservacion && e.Codigo == codigo, ct);
 
-        private async Task<int?> ObtenerClienteDelUsuarioAsync(int? usuarioId)
+        private async Task<int?> ObtenerClienteDelUsuarioAsync(int? usuarioId, CancellationToken ct = default)
         {
             if (usuarioId == null) return null;
             return await _context.Usuarios
                 .Where(u => u.Id == usuarioId.Value)
                 .Select(u => u.ClienteId)
-                .FirstOrDefaultAsync();
+                .FirstOrDefaultAsync(ct);
         }
 
         // Código legible con prefijo y correlativo: HOT-2026-12-00001 (usa la secuencia SeqReservacion de la BD)
-        private async Task<string> GenerarCodigoAsync()
+        private async Task<string> GenerarCodigoAsync(CancellationToken ct = default)
         {
-            var correlativo = await _context.Database
-                .SqlQueryRaw<int>("SELECT NEXT VALUE FOR SeqReservacion AS [Value]")
-                .SingleAsync();
-            return $"HOT-{DateTime.UtcNow:yyyy}-{DateTime.UtcNow:MM}-{correlativo:D5}";
+            // NEXT VALUE FOR no está permitido dentro de subqueries, por lo que se ejecuta
+            // directamente con DbCommand.ExecuteScalarAsync en lugar de SqlQueryRaw.
+            var connection = _context.Database.GetDbConnection();
+            var connectionWasOpen = connection.State == ConnectionState.Open;
+            if (!connectionWasOpen)
+                await connection.OpenAsync(ct);
+
+            try
+            {
+                using var command = connection.CreateCommand();
+                command.CommandText = "SELECT NEXT VALUE FOR SeqReservacion AS [Value]";
+                command.Transaction = _context.Database.CurrentTransaction?.GetDbTransaction();
+                var resultado = await command.ExecuteScalarAsync(ct);
+                var correlativo = Convert.ToInt32(resultado);
+                return $"HOT-{DateTime.UtcNow:yyyy}-{DateTime.UtcNow:MM}-{correlativo:D5}";
+            }
+            finally
+            {
+                if (!connectionWasOpen)
+                    connection.Close();
+            }
         }
 
         private async Task<Respuesta<ReservacionDetalleDto>> CambiarEstadoAsync(
-            Reservacione reservacion, string codigoNuevo, string motivo, int? usuarioId)
+            Reservacione reservacion, string codigoNuevo, string motivo, int? usuarioId, CancellationToken ct = default)
         {
-            var nuevo = await ObtenerEstadoReservacionAsync(codigoNuevo);
+            var nuevo = await ObtenerEstadoReservacionAsync(codigoNuevo, ct);
             if (nuevo == null)
                 return Respuesta<ReservacionDetalleDto>.Error($"No se encontró el estado '{codigoNuevo}' en la base de datos.");
 
@@ -688,25 +899,25 @@ namespace Hotel_LogicaNegocio.Implementaciones
 
             try
             {
-                await _context.SaveChangesAsync();
+                await _context.SaveChangesAsync(ct);
             }
             catch (DbUpdateConcurrencyException)
             {
                 return Respuesta<ReservacionDetalleDto>.Conflicto("Otra persona modificó esta reservación al mismo tiempo. Vuelve a intentarlo.");
             }
 
-            var detalle = await ObtenerDetalleAsync(r => r.Id == reservacion.Id);
+            var detalle = await ObtenerDetalleAsync(r => r.Id == reservacion.Id, ct);
             return Respuesta<ReservacionDetalleDto>.Ok(detalle!, $"Reservación {reservacion.Codigo}: {nuevo.Nombre}.");
         }
 
-        private async Task<Respuesta<ReservacionDetalleDto>> ValidarAccesoAsync(ReservacionDetalleDto? detalle, UsuarioActualDto usuario)
+        private async Task<Respuesta<ReservacionDetalleDto>> ValidarAccesoAsync(ReservacionDetalleDto? detalle, UsuarioActualDto usuario, CancellationToken ct = default)
         {
             if (detalle == null)
                 return Respuesta<ReservacionDetalleDto>.NoEncontrado("La reservación no existe.");
 
             if (!usuario.EsPersonal)
             {
-                var clienteId = await ObtenerClienteDelUsuarioAsync(usuario.UsuarioId);
+                var clienteId = await ObtenerClienteDelUsuarioAsync(usuario.UsuarioId, ct);
                 if (clienteId != detalle.ClienteId)
                     return Respuesta<ReservacionDetalleDto>.NoEncontrado("La reservación no existe.");
             }
@@ -732,7 +943,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
                 FechaCreacionUtc = r.FechaCreacionUtc
             });
 
-        private async Task<ReservacionDetalleDto?> ObtenerDetalleAsync(System.Linq.Expressions.Expression<Func<Reservacione, bool>> filtro)
+        private async Task<ReservacionDetalleDto?> ObtenerDetalleAsync(System.Linq.Expressions.Expression<Func<Reservacione, bool>> filtro, CancellationToken ct = default)
         {
             var r = await _context.Reservaciones.AsNoTracking()
                 .Include(x => x.Cliente)
@@ -747,7 +958,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
                 .Include(x => x.HistorialReservacions).ThenInclude(h => h.EstadoNuevo)
                 .Include(x => x.HistorialReservacions).ThenInclude(h => h.Usuario)
                 .AsSplitQuery()
-                .FirstOrDefaultAsync(filtro);
+                .FirstOrDefaultAsync(filtro, ct);
 
             if (r == null) return null;
 

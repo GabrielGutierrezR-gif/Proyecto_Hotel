@@ -69,6 +69,8 @@ namespace Hotel_Dominio.DTOs
         public string? Buscar { get; set; }
         public int? TipoClienteId { get; set; }
         public bool SoloActivos { get; set; } = true;
+        public int Pagina { get; set; } = 1;
+        public int TamanoPagina { get; set; } = 20;
     }
 
     public class PerfilDto
