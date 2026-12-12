@@ -1,0 +1,45 @@
+.layout-container {
+  display: flex;
+  min-height: 100vh;
+}
+.sidebar {
+  width: 200px;
+  background: #222;
+  color: #fff;
+  padding: 1rem;
+}
+.sidebar h3 {
+  margin-top: 0;
+}
+.sidebar ul {
+  list-style: none;
+  padding: 0;
+}
+.sidebar li {
+  margin: 0.5rem 0;
+}
+.sidebar a {
+  color: #fff;
+  text-decoration: none;
+  display: block;
+}
+.sidebar a.active {
+  font-weight: bold;
+}
+.content {
+  flex: 1;
+  padding: 1rem;
+}
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+button {
+  background: #c00;
+  color: #fff;
+  border: none;
+  padding: 0.5rem 1rem;
+  cursor: pointer;
+}

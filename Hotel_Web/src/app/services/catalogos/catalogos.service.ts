@@ -1,7 +1,8 @@
+﻿import { firstValueFrom } from 'rxjs';
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { environment } from '../../environments/environment';
-import { Respuesta, Paginado } from '../models/api.model';
+import { environment } from '../../../environments/environment';
+import { Respuesta, Paginado } from '../../models/api.model';
 
 @Injectable({ providedIn: 'root' })
 export class CatalogosService {
@@ -11,51 +12,52 @@ export class CatalogosService {
 
   // Tipos documento
   listarTiposDocumento(): Promise<Respuesta<any>> {
-    return this.http.get<Respuesta<any>>(this.apiUrl + '/Catalogos/tipos-documento').toPromise();
+    return firstValueFrom(this.http.get<Respuesta<any>>(this.apiUrl + '/Catalogos/tipos-documento'));
   }
 
   // Tipos cliente
   listarTiposCliente(): Promise<Respuesta<any>> {
-    return this.http.get<Respuesta<any>>(this.apiUrl + '/Catalogos/tipos-cliente').toPromise();
+    return firstValueFrom(this.http.get<Respuesta<any>>(this.apiUrl + '/Catalogos/tipos-cliente'));
   }
 
-  // Tipos hábitoación
+  // Tipos hÃ¡bitoaciÃ³n
   listarTiposHabitacion(): Promise<Respuesta<any>> {
-    return this.http.get<Respuesta<any>>(this.apiUrl + '/Catalogos/tipos-habitacion').toPromise();
+    return firstValueFrom(this.http.get<Respuesta<any>>(this.apiUrl + '/Catalogos/tipos-habitacion'));
   }
 
   // Estados
   listarEstados(): Promise<Respuesta<any>> {
-    return this.http.get<Respuesta<any>>(this.apiUrl + '/Catalogos/estados').toPromise();
+    return firstValueFrom(this.http.get<Respuesta<any>>(this.apiUrl + '/Catalogos/estados'));
   }
 
   // Temporadas
   listarTemporadas(): Promise<Respuesta<any>> {
-    return this.http.get<Respuesta<any>>(this.apiUrl + '/Catalogos/temporadas').toPromise();
+    return firstValueFrom(this.http.get<Respuesta<any>>(this.apiUrl + '/Catalogos/temporadas'));
   }
 
   // Impuestos
   listarImpuestos(): Promise<Respuesta<any>> {
-    return this.http.get<Respuesta<any>>(this.apiUrl + '/Catalogos/impuestos').toPromise();
+    return firstValueFrom(this.http.get<Respuesta<any>>(this.apiUrl + '/Catalogos/impuestos'));
   }
 
   // Descuentos
   listarDescuentos(): Promise<Respuesta<any>> {
-    return this.http.get<Respuesta<any>>(this.apiUrl + '/Catalogos/descuentos').toPromise();
+    return firstValueFrom(this.http.get<Respuesta<any>>(this.apiUrl + '/Catalogos/descuentos'));
   }
 
   // Amenidades
   listarAmenidades(): Promise<Respuesta<any>> {
-    return this.http.get<Respuesta<any>>(this.apiUrl + '/Catalogos/amenidades').toPromise();
+    return firstValueFrom(this.http.get<Respuesta<any>>(this.apiUrl + '/Catalogos/amenidades'));
   }
 
   // Tipos cama
   listarTiposCama(): Promise<Respuesta<any>> {
-    return this.http.get<Respuesta<any>>(this.apiUrl + '/Catalogos/tipos-cama').toPromise();
+    return firstValueFrom(this.http.get<Respuesta<any>>(this.apiUrl + '/Catalogos/tipos-cama'));
   }
 
-  // Políticas de edad
+  // PolÃ­ticas de edad
   listarPoliticasEdad(): Promise<Respuesta<any>> {
-    return this.http.get<Respuesta<any>>(this.apiUrl + '/Catalogos/politicas-edad').toPromise();
+    return firstValueFrom(this.http.get<Respuesta<any>>(this.apiUrl + '/Catalogos/politicas-edad'));
   }
 }
+

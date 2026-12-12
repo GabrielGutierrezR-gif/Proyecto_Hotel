@@ -1,160 +1,87 @@
-import { Component, inject } from '@angular/core';
-import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
-import { AuthService } from '../../core/auth/auth.service';
+﻿import { Component, inject, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import { takeUntil } from 'rxjs/operators';
+import { AuthService } from '../../core/auth/auth.service';
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule],
   template: `
     <div class="login-page">
       <div class="login-card">
         <div class="login-header">
-          <h2><i class="fas fa-hotel"></i> Hotel Login</h2>
+          <h2>Sistema Hotelero</h2>
+          <p>Inicia sesión para continuar</p>
         </div>
-        
+
         <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" class="login-form">
           <div class="form-group">
             <label>Usuario o Correo</label>
-            <input type="text" formControlName="usuarioOEmail" placeholder="usuario o correo electrónico" class="form-control" required>
+            <input type="text" formControlName="usuarioOEmail" placeholder="usuario o correo electrónico" />
           </div>
-          
+
           <div class="form-group">
             <label>Contraseña</label>
-            <input type="password" formControlName="password" placeholder="contraseña" class="form-control" required>
+            <input type="password" formControlName="password" placeholder="contraseña" />
           </div>
-          
-          <button type="submit" [disabled]="isLoading" class="btn btn-primary w-100">
-            <i *ngIf="isLoading" class="fas fa-spinner fa-spin me-2"></i>
-            <span *ngIf="!isLoading">Iniciar Sesión</span>
-            <span *ngIf="isLoading">Cargando...</span>
+
+          @if (errorMsg()) {
+            <div class="error-banner">{{ errorMsg() }}</div>
+          }
+
+          <button type="submit" [disabled]="loginForm.invalid || isLoading()">
+            {{ isLoading() ? 'Ingresando...' : 'Iniciar Sesión' }}
           </button>
         </form>
-      </div>
-      
-      <div class="login-footer">
-        <p>¿No tienes cuenta? <a routerNavigate="/register">Regístrate</a></p>
       </div>
     </div>
   `,
   styles: [`
-    .login-page {
-      min-height: 100vh;
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-    }
-    .login-card {
-      background: white;
-      padding: 40px 30px;
-      border-radius: 10px;
-      box-shadow: 0 10px 30px rgba(0,0,0,0.1);
-      width: 100%;
-      max-width: 400px;
-    }
-    .login-header {
-      text-align: center;
-      margin-bottom: 30px;
-    }
-    .login-header h2 {
-      color: #4a148c;
-      margin-bottom: 10px;
-    }
-    .login-form .form-group {
-      margin-bottom: 20px;
-    }
-    .login-form .form-group label {
-      display: block;
-      margin-bottom: 8px;
-      font-weight: 500;
-      color: #555;
-    }
-    .login-form .form-control {
-      width: 100%;
-      padding: 10px 12px;
-      border: 1px solid #ddd;
-      border-radius: 6px;
-      font-size: 14px;
-      box-sizing: border-box;
-    }
-    .login-form .form-control:focus {
-      border-color: #4a148c;
-      outline: none;
-      box-shadow: 0 0 0 2px rgba(74,20,140,0.15);
-    }
-    .login-footer {
-      margin-top: 20px;
-      text-align: center;
-      font-size: 14px;
-      color: #666;
-    }
-    .login-footer a {
-      color: #4a148c;
-      text-decoration: none;
-    }
-    .btn-primary {
-      background: #4a148c;
-      color: white;
-      border: none;
-      padding: 12px;
-      border-radius: 6px;
-      font-size: 14px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: background 0.3s;
-    }
-    .btn-primary:hover {
-      background: #3d1070;
-    }
-    .btn-primary:focus {
-      outline: none;
-      box-shadow: 0 0 0 2px rgba(74,20,140,0.3);
-    }
-  `
-])
+    .login-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #0f172a; padding: 1rem; }
+    .login-card { width: 100%; max-width: 400px; background: #ffffff; border-radius: 12px; padding: 2rem; box-shadow: 0 10px 25px rgba(0,0,0,0.25); }
+    .login-header { text-align: center; margin-bottom: 1.5rem; }
+    .login-header h2 { margin: 0 0 0.25rem; color: #1e293b; }
+    .login-header p { margin: 0; color: #64748b; font-size: 0.9rem; }
+    .form-group { margin-bottom: 1rem; display: flex; flex-direction: column; gap: 0.35rem; }
+    label { font-weight: 600; font-size: 0.85rem; color: #334155; }
+    input { padding: 0.65rem 0.85rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem; }
+    .error-banner { background: #fee2e2; color: #b91c1c; padding: 0.6rem; border-radius: 8px; font-size: 0.85rem; margin-bottom: 1rem; }
+    button { width: 100%; padding: 0.75rem; background: #2563eb; color: #fff; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+  `]
+})
 export class LoginComponent {
-  private fb = inject(FormBuilder);
-  private auth = inject(AuthService);
-  private router = inject(Router);
+  private readonly fb = inject(FormBuilder);
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
 
-  loginForm = this.fb.nonNullable.group({
-    usuarioOEmail: ['', [Validators.required]],
-    password: ['', [Validators.required]]
+  readonly isLoading = signal(false);
+  readonly errorMsg = signal('');
+
+  readonly loginForm = this.fb.nonNullable.group({
+    usuarioOEmail: ['', Validators.required],
+    password: ['', Validators.required]
   });
-
-  isLoading = false;
-
-  ngOnInit(): void {
-    // Si ya está autenticado, redirigir al panel
-    if (this.auth.estaAutenticadoO()) {
-      this.router.navigate(['/']);
-    }
-  }
 
   onSubmit(): void {
     if (this.loginForm.invalid) return;
+    this.isLoading.set(true);
+    this.errorMsg.set('');
 
-    this.isLoading = true;
-    const credentials = this.loginForm.getRawValue();
-
-    this.auth.login(credentials).subscribe({
-      next: (respuesta) => {
-        this.isLoading = false;
-        if (respuesta.exito && respuesta.datos) {
-          this.router.navigate(['/']);
+    this.auth.login(this.loginForm.getRawValue()).subscribe({
+      next: (res) => {
+        this.isLoading.set(false);
+        if (res.exito) {
+          this.router.navigate(['/dashboard']);
         } else {
-          // Mostrar error
-          alert(respuesta.mensaje || 'Error en el inicio de sesión');
+          this.errorMsg.set(res.mensaje || 'Credenciales inválidas');
         }
       },
-      error: (error) => {
-        this.isLoading = false;
-        alert('Error de conexión. Por favor intente nuevamente.');
-        console.error('Login error:', error);
+      error: (err) => {
+        this.isLoading.set(false);
+        this.errorMsg.set(err?.error?.mensaje || 'No se pudo conectar con el servidor');
       }
     });
   }

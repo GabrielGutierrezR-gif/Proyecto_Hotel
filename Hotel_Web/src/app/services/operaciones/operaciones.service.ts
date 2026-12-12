@@ -1,7 +1,8 @@
+﻿import { firstValueFrom } from 'rxjs';
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { environment } from '../../environments/environment';
-import { Respuesta } from '../models/api.model';
+import { environment } from '../../../environments/environment';
+import { Respuesta, Paginado } from '../../models/api.model';
 
 @Injectable({ providedIn: 'root' })
 export class OperacionesService {
@@ -11,11 +12,11 @@ export class OperacionesService {
 
   // Estadias
   checkIn(request: any): Promise<Respuesta<any>> {
-    return this.http.post<Respuesta<any>>(this.apiUrl + '/Estadias/check-in', request).toPromise();
+    return firstValueFrom(this.http.post<Respuesta<any>>(this.apiUrl + '/Estadias/check-in', request));
   }
 
   checkOut(request: any): Promise<Respuesta<any>> {
-    return this.http.post<Respuesta<any>>(this.apiUrl + '/Estadias/check-out', request).toPromise();
+    return firstValueFrom(this.http.post<Respuesta<any>>(this.apiUrl + '/Estadias/check-out', request));
   }
 
   listarEstadias(filtro?: { estado?: string; clienteId?: number; desde?: string; hasta?: string }): Promise<Respuesta<any>> {
@@ -28,12 +29,12 @@ export class OperacionesService {
       if (filtro.hasta) params.push(`hasta=${filtro.hasta}`);
       if (params.length > 0) url += '?' + params.join('&');
     }
-    return this.http.get<Respuesta<any>>(url).toPromise();
+    return firstValueFrom(this.http.get<Respuesta<any>>(url));
   }
 
   // Pagos
   registrarPago(request: any): Promise<Respuesta<any>> {
-    return this.http.post<Respuesta<any>>(this.apiUrl + '/Pagos', request).toPromise();
+    return firstValueFrom(this.http.post<Respuesta<any>>(this.apiUrl + '/Pagos', request));
   }
 
   listarPagos(filtro?: { reservacionId?: number; desde?: string; hasta?: string }): Promise<Respuesta<any>> {
@@ -45,7 +46,7 @@ export class OperacionesService {
       if (filtro.hasta) params.push(`hasta=${filtro.hasta}`);
       if (params.length > 0) url += '?' + params.join('&');
     }
-    return this.http.get<Respuesta<any>>(url).toPromise();
+    return firstValueFrom(this.http.get<Respuesta<any>>(url));
   }
 
   // Pedidos paginados
@@ -61,15 +62,15 @@ export class OperacionesService {
       if (filtro.tamanoPagina !== undefined) params.push(`tamanoPagina=${filtro.tamanoPagina}`);
       if (params.length > 0) url += '?' + params.join('&');
     }
-    return this.http.get<Respuesta<Paginado<any>>>(url).toPromise();
+    return firstValueFrom(this.http.get<Respuesta<Paginado<any>>>(url));
   }
 
   // Reportes
   dashboard(): Promise<Respuesta<any>> {
-    return this.http.get<Respuesta<any>>(this.apiUrl + '/Reportes/dashboard').toPromise();
+    return firstValueFrom(this.http.get<Respuesta<any>>(this.apiUrl + '/Reportes/dashboard'));
   }
 
-  // Auditoría paginada en Usuarios
+  // AuditorÃ­a paginada en Usuarios
   listarAuditoria(filtro?: { usuarioId?: number; accion?: string; entidad?: string; desde?: string; hasta?: string; pagina?: number; tamanoPagina?: number }): Promise<Respuesta<Paginado<any>>> {
     let url = this.apiUrl + '/Usuarios/auditoria';
     const params: any[] = [];
@@ -83,6 +84,7 @@ export class OperacionesService {
       if (filtro.tamanoPagina !== undefined) params.push(`tamanoPagina=${filtro.tamanoPagina}`);
       if (params.length > 0) url += '?' + params.join('&');
     }
-    return this.http.get<Respuesta<Paginado<any>>>(url).toPromise();
+    return firstValueFrom(this.http.get<Respuesta<Paginado<any>>>(url));
   }
 }
+

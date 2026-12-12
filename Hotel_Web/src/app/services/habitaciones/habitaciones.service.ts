@@ -1,7 +1,8 @@
+﻿import { firstValueFrom } from 'rxjs';
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { environment } from '../../environments/environment';
-import { Respuesta } from '../models/api.model';
+import { environment } from '../../../environments/environment';
+import { Respuesta, Paginado } from '../../models/api.model';
 
 @Injectable({ providedIn: 'root' })
 export class HabitacionesService {
@@ -19,23 +20,23 @@ export class HabitacionesService {
       if (filtro.soloActivas === false) params.push(`soloActivas=false`);
       if (params.length > 0) url += '?' + params.join('&');
     }
-    return this.http.get<Respuesta<any>>(url).toPromise();
+    return firstValueFrom(this.http.get<Respuesta<any>>(url));
   }
 
   obtener(id: number): Promise<Respuesta<any>> {
-    return this.http.get<Respuesta<any>>(this.apiUrl + '/Habitaciones/' + id).toPromise();
+    return firstValueFrom(this.http.get<Respuesta<any>>(this.apiUrl + '/Habitaciones/' + id));
   }
 
   crear(habitacion: any): Promise<Respuesta<any>> {
-    return this.http.post<Respuesta<any>>(this.apiUrl + '/Habitaciones', habitacion).toPromise();
+    return firstValueFrom(this.http.post<Respuesta<any>>(this.apiUrl + '/Habitaciones', habitacion));
   }
 
   actualizar(id: number, habitacion: any): Promise<Respuesta<any>> {
-    return this.http.put<Respuesta<any>>(this.apiUrl + '/Habitaciones/' + id, habitacion).toPromise();
+    return firstValueFrom(this.http.put<Respuesta<any>>(this.apiUrl + '/Habitaciones/' + id, habitacion));
   }
 
   cambiarEstado(id: number, codigoEstado: string): Promise<Respuesta<any>> {
-    return this.http.patch<Respuesta<any>>(this.apiUrl + '/Habitaciones/' + id + '/estado', { codigoEstado }).toPromise();
+    return firstValueFrom(this.http.patch<Respuesta<any>>(this.apiUrl + '/Habitaciones/' + id + '/estado', { codigoEstado }));
   }
 
   // Disponibilidad
@@ -45,6 +46,7 @@ export class HabitacionesService {
     if (ninos !== undefined) url += '&ninos=' + ninos;
     if (tipoHabitacionId !== undefined) url += '&tipoHabitacionId=' + tipoHabitacionId;
     if (amenidadIds && amenidadIds.length > 0) url += '&amenidadIds=' + amenidadIds.join(',');
-    return this.http.get<Respuesta<any>>(url).toPromise();
+    return firstValueFrom(this.http.get<Respuesta<any>>(url));
   }
 }
+

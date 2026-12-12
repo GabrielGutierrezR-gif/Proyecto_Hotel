@@ -1,7 +1,8 @@
+﻿import { firstValueFrom } from 'rxjs';
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { environment } from '../../environments/environment';
-import { Respuesta, Paginado } from '../models/api.model';
+import { environment } from '../../../environments/environment';
+import { Respuesta, Paginado } from '../../models/api.model';
 
 @Injectable({ providedIn: 'root' })
 export class ClientesService {
@@ -20,22 +21,23 @@ export class ClientesService {
       if (filtro.tamanoPagina !== undefined) params.push(`tamanoPagina=${filtro.tamanoPagina}`);
       if (params.length > 0) url += '?' + params.join('&');
     }
-    return this.http.get<Respuesta<Paginado<any>>>(url).toPromise();
+    return firstValueFrom(this.http.get<Respuesta<Paginado<any>>>(url));
   }
 
   obtener(id: number): Promise<Respuesta<any>> {
-    return this.http.get<Respuesta<any>>(this.apiUrl + '/Clientes/' + id).toPromise();
+    return firstValueFrom(this.http.get<Respuesta<any>>(this.apiUrl + '/Clientes/' + id));
   }
 
   crear(cliente: any): Promise<Respuesta<any>> {
-    return this.http.post<Respuesta<any>>(this.apiUrl + '/Clientes', cliente).toPromise();
+    return firstValueFrom(this.http.post<Respuesta<any>>(this.apiUrl + '/Clientes', cliente));
   }
 
   actualizar(id: number, cliente: any): Promise<Respuesta<any>> {
-    return this.http.put<Respuesta<any>>(this.apiUrl + '/Clientes/' + id, cliente).toPromise();
+    return firstValueFrom(this.http.put<Respuesta<any>>(this.apiUrl + '/Clientes/' + id, cliente));
   }
 
   desactivar(id: number): Promise<Respuesta<any>> {
-    return this.http.delete<Respuesta<any>>(this.apiUrl + '/Clientes/' + id).toPromise();
+    return firstValueFrom(this.http.delete<Respuesta<any>>(this.apiUrl + '/Clientes/' + id));
   }
 }
+
