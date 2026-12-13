@@ -7,6 +7,9 @@ import { HabitacionesComponent } from './pages/habitaciones/habitaciones.compone
 import { CatalogosComponent } from './pages/catalogos/catalogos.component';
 import { ClientesComponent } from './pages/clientes/clientes.component';
 import { ReservacionesComponent } from './pages/reservaciones/reservaciones.component';
+import { OperacionesComponent } from './pages/operaciones/operaciones.component';
+import { PedidosComponent } from './pages/pedidos/pedidos.component';
+import { AuditoriaComponent } from './pages/auditoria/auditoria.component';
 
 export const routes: Routes = [
   { path: 'login', component: LoginComponent },
@@ -20,6 +23,9 @@ export const routes: Routes = [
       { path: 'catalogos', component: CatalogosComponent },
       { path: 'clientes', component: ClientesComponent },
       { path: 'reservaciones', component: ReservacionesComponent },
+      { path: 'operaciones', component: OperacionesComponent },
+      { path: 'pedidos', component: PedidosComponent },
+      { path: 'auditoria', component: AuditoriaComponent },
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' }
     ]
   },
