@@ -9,80 +9,84 @@ import { AuthService } from '../../core/auth/auth.service';
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule],
   template: `
-    <div class="login-page">
+    <div class="login-wrapper">
       <div class="login-card">
-        <div class="login-header">
-          <h2>Sistema Hotelero</h2>
-          <p>Inicia sesión para continuar</p>
-        </div>
+        <h1>Hotel Management</h1>
+        <p class="subtitle">Inicia sesión para administrar el sistema</p>
 
-        <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" class="login-form">
-          <div class="form-group">
+        @if (errorMsg()) {
+          <div class="alert-error">{{ errorMsg() }}</div>
+        }
+
+        <form [formGroup]="loginForm" (ngSubmit)="iniciarSesion()">
+          <div class="field">
             <label>Usuario o Correo</label>
-            <input type="text" formControlName="usuarioOEmail" placeholder="usuario o correo electrónico" />
+            <input type="text" formControlName="usuario" placeholder="admin@hotel.com" />
           </div>
 
-          <div class="form-group">
+          <div class="field">
             <label>Contraseña</label>
-            <input type="password" formControlName="password" placeholder="contraseña" />
+            <input type="password" formControlName="contrasena" placeholder="••••••••" />
           </div>
 
-          @if (errorMsg()) {
-            <div class="error-banner">{{ errorMsg() }}</div>
-          }
-
-          <button type="submit" [disabled]="loginForm.invalid || isLoading()">
-            {{ isLoading() ? 'Ingresando...' : 'Iniciar Sesión' }}
+          <button type="submit" class="btn-login" [disabled]="loginForm.invalid || cargando()">
+            {{ cargando() ? 'Ingresando...' : 'Iniciar Sesión' }}
           </button>
         </form>
       </div>
     </div>
   `,
   styles: [`
-    .login-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #0f172a; padding: 1rem; }
-    .login-card { width: 100%; max-width: 400px; background: #ffffff; border-radius: 12px; padding: 2rem; box-shadow: 0 10px 25px rgba(0,0,0,0.25); }
-    .login-header { text-align: center; margin-bottom: 1.5rem; }
-    .login-header h2 { margin: 0 0 0.25rem; color: #1e293b; }
-    .login-header p { margin: 0; color: #64748b; font-size: 0.9rem; }
-    .form-group { margin-bottom: 1rem; display: flex; flex-direction: column; gap: 0.35rem; }
-    label { font-weight: 600; font-size: 0.85rem; color: #334155; }
-    input { padding: 0.65rem 0.85rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem; }
-    .error-banner { background: #fee2e2; color: #b91c1c; padding: 0.6rem; border-radius: 8px; font-size: 0.85rem; margin-bottom: 1rem; }
-    button { width: 100%; padding: 0.75rem; background: #2563eb; color: #fff; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; }
-    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .login-wrapper { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #0f172a; padding: 1rem; }
+    .login-card { background: #fff; width: 100%; max-width: 400px; padding: 2rem; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.25); }
+    h1 { margin: 0; color: #0f172a; font-size: 1.6rem; text-align: center; }
+    .subtitle { margin: 0.4rem 0 1.5rem; color: #64748b; text-align: center; font-size: 0.9rem; }
+    .field { display: flex; flex-direction: column; gap: 0.35rem; margin-bottom: 1rem; }
+    label { font-size: 0.85rem; font-weight: 600; color: #334155; }
+    input { padding: 0.65rem 0.8rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem; }
+    .btn-login { width: 100%; padding: 0.75rem; background: #2563eb; color: #fff; border: none; border-radius: 8px; font-weight: 600; font-size: 1rem; cursor: pointer; margin-top: 0.5rem; }
+    .btn-login:disabled { opacity: 0.6; cursor: not-allowed; }
+    .alert-error { background: #fee2e2; color: #b91c1c; padding: 0.65rem; border-radius: 8px; font-size: 0.85rem; margin-bottom: 1rem; text-align: center; }
   `]
 })
 export class LoginComponent {
   private readonly fb = inject(FormBuilder);
-  private readonly auth = inject(AuthService);
+  private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
 
-  readonly isLoading = signal(false);
+  readonly cargando = signal(false);
   readonly errorMsg = signal('');
 
   readonly loginForm = this.fb.nonNullable.group({
-    usuarioOEmail: ['', Validators.required],
-    password: ['', Validators.required]
+    usuario: ['', Validators.required],
+    contrasena: ['', Validators.required]
   });
 
-  onSubmit(): void {
+  async iniciarSesion(): Promise<void> {
     if (this.loginForm.invalid) return;
-    this.isLoading.set(true);
+    this.cargando.set(true);
     this.errorMsg.set('');
 
-    this.auth.login(this.loginForm.getRawValue()).subscribe({
-      next: (res) => {
-        this.isLoading.set(false);
-        if (res.exito) {
-          this.router.navigate(['/dashboard']);
-        } else {
-          this.errorMsg.set(res.mensaje || 'Credenciales inválidas');
-        }
-      },
-      error: (err) => {
-        this.isLoading.set(false);
-        this.errorMsg.set(err?.error?.mensaje || 'No se pudo conectar con el servidor');
+    try {
+      const { usuario, contrasena } = this.loginForm.getRawValue();
+      const res = await this.authService.login({
+        usuario,
+        nombreUsuario: usuario,
+        correo: usuario,
+        contrasena,
+        password: contrasena
+      } as any);
+
+      if (res) {
+        await this.router.navigate(['/dashboard']);
+      } else {
+        this.errorMsg.set('Credenciales inválidas.');
       }
-    });
+    } catch {
+      this.errorMsg.set('No se pudo conectar con el servidor. Verifica que la API esté activa.');
+    } finally {
+      this.cargando.set(false);
+    }
   }
 }
+
