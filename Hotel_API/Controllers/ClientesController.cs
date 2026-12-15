@@ -21,7 +21,7 @@ namespace Hotel_API.Controllers
         [HttpGet]
         public async Task<IActionResult> Listar([FromQuery] FiltroClientesDto filtro, CancellationToken ct)
         {
-            return Ok(await _clienteLN.ListarAsync(filtro, ct));
+            return Responder(await _clienteLN.ListarAsync(filtro, ct));
         }
 
         // GET api/Clientes/5
@@ -45,7 +45,7 @@ namespace Hotel_API.Controllers
         [HttpGet("tipos-documento")]
         public async Task<IActionResult> TiposDocumento(CancellationToken ct)
         {
-            return Ok(await _clienteLN.ListarTiposDocumentoAsync(ct));
+            return Responder(await _clienteLN.ListarTiposDocumentoAsync(ct));
         }
 
         // GET api/Clientes/tipos-cliente
@@ -53,7 +53,7 @@ namespace Hotel_API.Controllers
         [HttpGet("tipos-cliente")]
         public async Task<IActionResult> TiposCliente(CancellationToken ct)
         {
-            return Ok(await _clienteLN.ListarTiposClienteAsync(ct));
+            return Responder(await _clienteLN.ListarTiposClienteAsync(ct));
         }
 
         // POST api/Clientes

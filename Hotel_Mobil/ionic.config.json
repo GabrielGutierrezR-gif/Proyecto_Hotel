@@ -1,0 +1,7 @@
+{
+  "name": "Hotel_Mobil",
+  "integrations": {
+    "capacitor": {}
+  },
+  "type": "angular"
+}

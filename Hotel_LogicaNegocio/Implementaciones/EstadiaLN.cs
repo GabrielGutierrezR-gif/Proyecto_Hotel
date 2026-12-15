@@ -104,7 +104,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
             await transaccion.CommitAsync();
 
             var dto = await ProyectarEstadias(_context.Estadias.Where(e => e.Id == estadia.Id)).FirstAsync();
-            return Respuesta<EstadiaDto>.Ok(dto, $"Check-in realizado. Código de acceso: {estadia.CodigoAcceso}.");
+            return Respuesta<EstadiaDto>.Ok(dto, $"Entrada registrada. C\u00f3digo de acceso: {estadia.CodigoAcceso}.");
         }
 
         // ==================================================================
@@ -218,13 +218,14 @@ namespace Hotel_LogicaNegocio.Implementaciones
             await _context.SaveChangesAsync();
             await transaccion.CommitAsync();
 
-            var facturaDto = (await ObtenerFacturaDtoAsync(f => f.Id == factura.Id)).First();
+            var facturaDto = (await ObtenerFacturaDtoAsync(f => f.Id == factura.Id)).FirstOrDefault()
+                             ?? new FacturaDto { Id = factura.Id, NumeroFactura = factura.NumeroFactura, Total = factura.Total };
             var estadiaDto = await ProyectarEstadias(_context.Estadias.Where(e => e.Id == reservacion.Estadia.Id)).FirstAsync();
 
             // Correo con la factura (si falla, el check-out igual queda hecho)
             await _email.EnviarAsync(reservacion.Cliente.Email, $"Factura {factura.NumeroFactura}", PlantillasCorreo.FacturaEmitida(facturaDto));
 
-            var mensaje = $"Check-out realizado. Factura {factura.NumeroFactura} por {factura.Total:N2}.";
+            var mensaje = $"Salida registrada. Factura {factura.NumeroFactura} por {factura.Total:N2}.";
             if (cuenta.Saldo < 0)
                 mensaje += $" Atención: el cliente tiene un saldo a favor de {-cuenta.Saldo:N2}.";
 
@@ -320,7 +321,44 @@ namespace Hotel_LogicaNegocio.Implementaciones
                     .Where(e => e.CheckOutRealUtc == null)
                     .OrderBy(e => e.Reservacion.FechaFin))
                 .ToListAsync();
+            await CompletarSaldosAsync(lista);
             return Respuesta<List<EstadiaDto>>.Ok(lista);
+        }
+
+        // Estadías activas del huésped que inició sesión (la app móvil las usa para pedir room service)
+        public async Task<Respuesta<List<EstadiaDto>>> ListarMiasAsync(UsuarioActualDto usuario)
+        {
+            if (usuario.UsuarioId == null)
+                return Respuesta<List<EstadiaDto>>.Ok(new List<EstadiaDto>(), "No se pudo identificar al usuario.");
+
+            var clienteId = await _context.Usuarios.AsNoTracking()
+                .Where(u => u.Id == usuario.UsuarioId.Value)
+                .Select(u => u.ClienteId)
+                .FirstOrDefaultAsync();
+
+            if (clienteId == null)
+                return Respuesta<List<EstadiaDto>>.Ok(new List<EstadiaDto>(), "Tu usuario aún no tiene un cliente asociado.");
+
+            var lista = await ProyectarEstadias(_context.Estadias
+                    .Where(e => e.CheckOutRealUtc == null && e.Reservacion.ClienteId == clienteId.Value)
+                    .OrderBy(e => e.CheckInRealUtc))
+                .ToListAsync();
+
+            await CompletarSaldosAsync(lista);
+            return Respuesta<List<EstadiaDto>>.Ok(lista);
+        }
+
+        // Calcula el saldo pendiente actual de cada estadía abierta
+        private async Task CompletarSaldosAsync(List<EstadiaDto> estadias)
+        {
+            foreach (var estadia in estadias.Where(x => x.CheckOutRealUtc == null))
+            {
+                var cuenta = await ReglasHotel.CalcularCuentaAsync(_context, estadia.ReservacionId);
+                if (cuenta == null) continue;
+
+                var late = await ReglasHotel.CalcularLateCheckOutAsync(_context, estadia.ReservacionId, _politicas);
+                estadia.SaldoPendiente = Math.Max(0m, cuenta.Saldo + late.total);
+            }
         }
 
         public async Task<Respuesta<EstadiaDto>> ObtenerPorReservacionAsync(int reservacionId, UsuarioActualDto usuario)
@@ -340,7 +378,10 @@ namespace Hotel_LogicaNegocio.Implementaciones
             if (reservacionId == null || !await ReglasHotel.PuedeVerReservacionAsync(_context, reservacionId.Value, usuario))
                 return Respuesta<FacturaDto>.NoEncontrado("La factura no existe.");
 
-            var factura = (await ObtenerFacturaDtoAsync(f => f.Id == facturaId)).First();
+            var factura = (await ObtenerFacturaDtoAsync(f => f.Id == facturaId)).FirstOrDefault();
+            if (factura == null)
+                return Respuesta<FacturaDto>.NoEncontrado("La factura no existe.");
+
             return Respuesta<FacturaDto>.Ok(factura);
         }
 
@@ -500,8 +541,12 @@ namespace Hotel_LogicaNegocio.Implementaciones
                 Id = e.Id,
                 ReservacionId = e.ReservacionId,
                 CodigoReservacion = e.Reservacion.Codigo,
+                ClienteId = e.Reservacion.ClienteId,
                 Cliente = e.Reservacion.Cliente.Nombres + " " + e.Reservacion.Cliente.Apellidos,
                 Habitaciones = e.Reservacion.ReservacionHabitaciones.Select(rh => rh.Habitacion.Numero).ToList(),
+                HabitacionesDetalle = e.Reservacion.ReservacionHabitaciones
+                    .Select(rh => new HabitacionEstadiaDto { Id = rh.HabitacionId, Numero = rh.Habitacion.Numero })
+                    .ToList(),
                 FechaSalidaPrevista = e.Reservacion.FechaFin,
                 CheckInRealUtc = e.CheckInRealUtc,
                 CheckOutRealUtc = e.CheckOutRealUtc,

@@ -1,0 +1,779 @@
+{
+  "info": {
+    "_postman_id": "hotel-api-collection-1.0.0",
+    "name": "Hotel API",
+    "schema": "https://schema.getpostman.com/schema/postman/v2.1.0.json",
+    "apiversion": "2.1.0"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5069"
+    },
+    {
+      "key": "token",
+      "value": ""
+    }
+  ],
+  "item": [
+    
+    {
+      "name": "1. Autenticación",
+      "item": [
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"usuarioOEmail\":\"admin\",\"password\":\"Hotel123*\"}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Login con usuario admin",
+            "auth": {
+              "type": "none"
+            },
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "exec": [
+                    "pm.collectionVariables.set(\"token\", pm.response.json().accessToken);"
+                  ],
+                  "type": "text/javascript"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "name": "Refresh Token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"refreshToken\":\"{{pm.response.json().refreshToken}}\"}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "refresh"
+              ]
+            },
+            "description": "Refrescar token de acceso",
+            "auth": {
+              "type": "none"
+            }
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "logout"
+              ]
+            },
+            "description": "Cerrar sesión",
+            "auth": {
+              "type": "none"
+            }
+          }
+        }
+      ]
+    
+    },
+    {
+      "name": "2. Pruebas de Seguridad (401 / 403)",
+      "item": [
+        {
+          "name": "Endpoint protegido sin token (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/habitaciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "habitaciones"
+              ]
+            },
+            "description": "Solicitar sin autenticación - se espera 401",
+            "auth": {
+              "type": "none"
+            },
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "exec": [
+                    "pm.test('Status is 401', function () { pm.expect(pm.response.code).to.equal(401); });"
+                  ],
+                  "type": "text/javascript"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "name": "Endpoint Admin con rol Huésped/Recepcionista (403)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer test-token-huésped"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/habitaciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "habitaciones"
+              ]
+            },
+            "description": "Solicitar con token de rol huésped/recepcionista - se espera 403",
+            "auth": {
+              "type": "bearer"
+            },
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "exec": [
+                    "pm.test('Status is 403', function () { pm.expect(pm.response.code).to.equal(403); });"
+                  ],
+                  "type": "text/javascript"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    
+    },
+    {
+      "name": "3. Flujo Completo Hotel",
+      "item": [
+        {
+          "name": "Consultar disponibilidad de habitaciones",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/habitaciones/consultar-disponibilidad",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "habitaciones",
+                "consultar-disponibilidad"
+              ]
+            },
+            "description": "Consultar habitaciones disponibles por fecha y tipo",
+            "auth": {
+              "type": "bearer"
+            },
+            "query": [
+              {
+                "key": "fechaEntrada",
+                "value": "2024-01-15"
+              },
+              {
+                "key": "fechaSalida",
+                "value": "2024-01-20"
+              },
+              {
+                "key": "tipoHabitacion",
+                "value": "Simple"
+              }
+            ],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "exec": [
+                    "pm.test('Status is 200', function () { pm.expect(pm.response.code).to.equal(200); });"
+                  ],
+                  "type": "text/javascript"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "name": "Crear reservación",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"fechaEntrada\":\"2024-01-15\",\"fechaSalida\":\"2024-01-20\",\"tipoHabitacion\":\"Simple\",\"numeroCliente\":1,\"formaPago\":\"Tarjeta\"}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/reservaciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reservaciones"
+              ]
+            },
+            "description": "Crear una nueva reservación",
+            "auth": {
+              "type": "bearer"
+            },
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "exec": [
+                    "pm.test('Status is 201', function () { pm.expect(pm.response.code).to.equal(201); }); "
+                  ],
+                  "type": "text/javascript"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "name": "Confirmar reservación / Registrar anticipo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"reservacionId\":1,\"montoAnticipo\":500.00,\"metodoPago\":\"Tarjeta\"}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/estadias/anticipo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "estadias",
+                "anticipo"
+              ]
+            },
+            "description": "Confirmar reservación y registrar anticipo",
+            "auth": {
+              "type": "bearer"
+            },
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "exec": [
+                    "pm.test('Status is 200', function () { pm.expect(pm.response.code).to.equal(200); });"
+                  ],
+                  "type": "text/javascript"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "name": "Realizar Check-In",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"reservacionId\":1,\"habitacionId\":101,\"checkInDate\":\"2024-01-15\"}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/estadias/check-in",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "estadias",
+                "check-in"
+              ]
+            },
+            "description": "Realizar el check-in del huésped",
+            "auth": {
+              "type": "bearer"
+            },
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "exec": [
+                    "pm.test('Status is 200', function () { pm.expect(pm.response.code).to.equal(200); });"
+                  ],
+                  "type": "text/javascript"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "name": "Crear pedido de Room Service cargado a la estadía",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"estadiaId\":1,\"articulo\":\"Desayuno\",\"cantidad\":2,\"precioUnitario\":35.00}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/pedidos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "pedidos"
+              ]
+            },
+            "description": "Crear pedido de room service",
+            "auth": {
+              "type": "bearer"
+            },
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "exec": [
+                    "pm.test('Status is 201', function () { pm.expect(pm.response.code).to.equal(201); });"
+                  ],
+                  "type": "text/javascript"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "name": "Registrar pago final y Check-Out",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"estadiaId\":1,\"montoTotal\":1200.00,\"metodoPago\":\"Tarjeta\",\"formaSettlement\":\"Hotel\"}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/estadias/checkout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "estadias",
+                "checkout"
+              ]
+            },
+            "description": "Registrar pago final y checkout",
+            "auth": {
+              "type": "bearer"
+            },
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "exec": [
+                    "pm.test('Status is 200', function () { pm.expect(pm.response.code).to.equal(200); });"
+                  ],
+                  "type": "text/javascript"
+                }
+              }
+            ]
+          }
+        }
+    
+      ]
+    },
+    {
+      "name": "4. Catálogos, Clientes, Reportes y Auditoría",
+      "item": [
+        {
+          "name": "Catálogos - Tipos de habitaciones",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/catalogos/tipos-habitacion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "catalogos",
+                "tipos-habitacion"
+              ]
+            },
+            "description": "Obtener catálogo de tipos de habitaciones",
+            "auth": {
+              "type": "bearer"
+            },
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "exec": [
+                    "pm.test('Status is 200', function () { pm.expect(pm.response.code).to.equal(200); });"
+                  ],
+                  "type": "text/javascript"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "name": "Catálogos - Servicios de Room Service",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/catalogos/servicios",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "catalogos",
+                "servicios"
+              ]
+            },
+            "description": "Obtener catálogo de servicios de room service",
+            "auth": {
+              "type": "bearer"
+            },
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "exec": [
+                    "pm.test('Status is 200', function () { pm.expect(pm.response.code).to.equal(200); });"
+                  ],
+                  "type": "text/javascript"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "name": "Clientes - Listar clientes",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "clientes"
+              ]
+            },
+            "description": "Listar todos los clientes",
+            "auth": {
+              "type": "bearer"
+            },
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "exec": [
+                    "pm.test('Status is 200', function () { pm.expect(pm.response.code).to.equal(200); });"
+                  ],
+                  "type": "text/javascript"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "name": "Clientes - Crear cliente",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"nombre\":\"Juan Pérez\",\"tipoDocumento\":\"RFC\",\"numeroDocumento\":\"ABC123\",\"telefono\":\"5551234568\",\"email\":\"juan.perez@email.com\",\"direccion\":\"Ciudad de México\"}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "clientes"
+              ]
+            },
+            "description": "Crear un nuevo cliente",
+            "auth": {
+              "type": "bearer"
+            },
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "exec": [
+                    "pm.test('Status is 201', function () { pm.expect(pm.response.code).to.equal(201); });"
+                  ],
+                  "type": "text/javascript"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "name": "Reportes - Reservación por fecha",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/reportes/reservaciones/fecha",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reportes",
+                "reservaciones",
+                "fecha"
+              ]
+            },
+            "description": "Reporte de reservaciones por fecha",
+            "auth": {
+              "type": "bearer"
+            },
+            "query": [
+              {
+                "key": "fechaInicial",
+                "value": "2024-01-01"
+              },
+              {
+                "key": "fechaFinal",
+                "value": "2024-12-31"
+              }
+            ],
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "exec": [
+                    "pm.test('Status is 200', function () { pm.expect(pm.response.code).to.equal(200); });"
+                  ],
+                  "type": "text/javascript"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "name": "Auditoría - Últimos eventos",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auditor/eventos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auditor",
+                "eventos"
+              ]
+            },
+            "description": "Obtener últimos eventos de auditoría",
+            "auth": {
+              "type": "bearer"
+            },
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "exec": [
+                    "pm.test('Status is 200', function () { pm.expect(pm.response.code).to.equal(200); });"
+                  ],
+                  "type": "text/javascript"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "name": "Facturas - Listar facturas",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/facturas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "facturas"
+              ]
+            },
+            "description": "Listar todas las facturas",
+            "auth": {
+              "type": "bearer"
+            },
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "exec": [
+                    "pm.test('Status is 200', function () { pm.expect(pm.response.code).to.equal(200); });"
+                  ],
+                  "type": "text/javascript"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

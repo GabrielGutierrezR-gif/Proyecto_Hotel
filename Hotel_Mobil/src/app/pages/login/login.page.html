@@ -1,0 +1,59 @@
+<ion-header>
+  <ion-toolbar color="primary">
+    <ion-title>{{ modoRegistro ? 'Crear Cuenta de Huésped' : 'Hotel App - Iniciar Sesión' }}</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding">
+  <ion-card>
+    <ion-card-header>
+      <ion-card-title>{{ modoRegistro ? 'Regístrate' : 'Bienvenido' }}</ion-card-title>
+    </ion-card-header>
+    <ion-card-content>
+      <form *ngIf="!modoRegistro" [formGroup]="form" (ngSubmit)="onSubmit()">
+        <ion-item>
+          <ion-label position="stacked">Usuario o Correo</ion-label>
+          <ion-input formControlName="usuarioOEmail" type="text" placeholder="Ej. laura.gomez o correo@dominio.com"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Contraseña</ion-label>
+          <ion-input formControlName="password" type="password" placeholder="••••••••"></ion-input>
+        </ion-item>
+        <p *ngIf="error" style="color: #eb445a; margin-top: 12px;">{{ error }}</p>
+        <ion-button expand="block" type="submit" [disabled]="cargando" style="margin-top: 16px;">
+          {{ cargando ? 'Ingresando...' : 'Entrar' }}
+        </ion-button>
+      </form>
+
+      <form *ngIf="modoRegistro" [formGroup]="registroForm" (ngSubmit)="onRegistrar()">
+        <p style="font-size: 0.85rem; color: var(--ion-color-medium); margin: 0 0 8px 0;">
+          Crea tu cuenta de huésped para reservar habitaciones y pedir servicio a la habitación.
+        </p>
+        <ion-item>
+          <ion-label position="stacked">Nombre Completo *</ion-label>
+          <ion-input formControlName="nombreCompleto" type="text" placeholder="Ej. Laura Gómez Mora"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Nombre de Usuario (sin espacios) *</ion-label>
+          <ion-input formControlName="nombreUsuario" type="text" placeholder="Ej. laura.gomez"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Correo Electrónico *</ion-label>
+          <ion-input formControlName="email" type="email" placeholder="laura@correo.com"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Contraseña (mín. 6 caracteres) *</ion-label>
+          <ion-input formControlName="password" type="password" placeholder="Mínimo 6 caracteres"></ion-input>
+        </ion-item>
+        <p *ngIf="error" style="color: #eb445a; margin-top: 12px;">{{ error }}</p>
+        <ion-button expand="block" color="success" type="submit" [disabled]="cargando" style="margin-top: 16px;">
+          {{ cargando ? 'Creando cuenta...' : 'Crear Cuenta y Entrar' }}
+        </ion-button>
+      </form>
+
+      <ion-button expand="block" fill="clear" size="small" (click)="alternarModo()" style="margin-top: 12px;">
+        {{ modoRegistro ? '¿Ya tienes cuenta? Inicia sesión' : '¿No tienes cuenta? Regístrate aquí' }}
+      </ion-button>
+    </ion-card-content>
+  </ion-card>
+</ion-content>

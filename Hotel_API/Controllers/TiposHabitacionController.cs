@@ -20,7 +20,7 @@ namespace Hotel_API.Controllers
         [HttpGet]
         public async Task<IActionResult> Listar([FromQuery] bool soloActivos = true)
         {
-            return Ok(await _tipoHabitacionLN.ListarAsync(soloActivos));
+            return Responder(await _tipoHabitacionLN.ListarAsync(soloActivos));
         }
 
         // GET api/TiposHabitacion/2

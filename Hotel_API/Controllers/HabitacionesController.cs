@@ -20,8 +20,7 @@ namespace Hotel_API.Controllers
         [HttpGet]
         public async Task<IActionResult> Listar([FromQuery] FiltroHabitacionesDto filtro)
         {
-            var resultado = await _habitacionLN.ListarAsync(filtro);
-            return Ok(resultado);
+            return Responder(await _habitacionLN.ListarAsync(filtro));
         }
 
         // GET api/Habitaciones/5
@@ -44,14 +43,14 @@ namespace Hotel_API.Controllers
         [HttpGet("estados")]
         public async Task<IActionResult> Estados()
         {
-            return Ok(await _habitacionLN.ListarEstadosAsync());
+            return Responder(await _habitacionLN.ListarEstadosAsync());
         }
 
         // GET api/Habitaciones/amenidades
         [HttpGet("amenidades")]
         public async Task<IActionResult> Amenidades()
         {
-            return Ok(await _habitacionLN.ListarAmenidadesAsync());
+            return Responder(await _habitacionLN.ListarAmenidadesAsync());
         }
 
         // GET api/Habitaciones/5/historial

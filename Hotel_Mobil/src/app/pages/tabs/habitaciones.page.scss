@@ -1,0 +1,11 @@
+﻿.mensaje { margin: 0 0 12px; padding: 10px 12px; border-radius: 8px; font-weight: 600; background: #d1fae5; color: #065f46; }
+.mensaje.error { background: #fee2e2; color: #991b1b; }
+.aviso { color: var(--ion-color-medium); margin: 8px 0; }
+.centrado { display: flex; justify-content: center; padding: 12px; }
+.fila { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.precio { color: var(--ion-color-primary); }
+.amenidades { display: flex; flex-wrap: wrap; gap: 4px; }
+.solicitud { border: 2px solid var(--ion-color-primary); }
+.resumen { margin-top: 12px; }
+.linea { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; }
+.linea.total { border-top: 1px solid var(--ion-color-light-shade); margin-top: 6px; padding-top: 8px; font-size: 1.1rem; }

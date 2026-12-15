@@ -1,4 +1,4 @@
-﻿import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { CatalogosService } from '../../services/catalogos/catalogos.service';
 
@@ -42,9 +42,9 @@ interface CatalogoTab {
           <tbody>
             @for (item of items(); track item.id || $index) {
               <tr>
-                <td>{{ item.id ?? '-' }}</td>
-                <td>{{ item.nombre || item.codigo || item.descripcion || '-' }}</td>
-                <td>{{ item.descripcion || item.detalle || '-' }}</td>
+                <td>{{ item.id }}</td>
+                <td>{{ item.nombre || item.codigo || item.categoria || item.tipoTemporada || 'Sin nombre' }}</td>
+                <td>{{ detalle(item) }}</td>
                 <td>{{ item.activo === false ? 'Inactivo' : 'Activo' }}</td>
               </tr>
             } @empty {
@@ -84,6 +84,23 @@ export class CatalogosComponent implements OnInit {
   readonly items = signal<any[]>([]);
   readonly cargando = signal(false);
 
+  // Resume los campos propios de cada catálogo (la API no siempre devuelve "descripcion")
+  detalle(item: any): string {
+    const partes: string[] = [];
+    if (item.entidad) partes.push(`Entidad: ${item.entidad}`);
+    if (item.descripcion) partes.push(item.descripcion);
+    if (item.precioBasePorNoche !== undefined) partes.push(`Base \u20a1${item.precioBasePorNoche} por noche, hasta ${item.capacidadMaximaAdultos} adultos y ${item.capacidadMaximaNinos} niños`);
+    if (item.porcentaje !== undefined) partes.push(`${item.porcentaje}%`);
+    if (item.tipoValor) partes.push(item.tipoValor === 'Porcentaje' ? `${item.valor}%` : `$${item.valor}`);
+    if (item.tipoTemporada) partes.push(`${item.tipoTemporada}: ${item.fechaInicio} a ${item.fechaFin} (${item.porcentajeAjuste}%)`);
+    if (item.categoria) partes.push(`${item.edadMinima}-${item.edadMaxima} años, tarifa ${item.porcentajeTarifa}%`);
+    if (item.capacidadPersonas !== undefined) partes.push(`${item.capacidadPersonas} persona(s)`);
+    if (item.longitudMinima !== undefined) partes.push(`Longitud ${item.longitudMinima}-${item.longitudMaxima}`);
+    if (item.porcentajeDescuentoDefault !== undefined) partes.push(`Descuento ${item.porcentajeDescuentoDefault}%`);
+    return partes.length ? partes.join(' · ') : 'Sin detalle';
+  }
+
+
   async ngOnInit(): Promise<void> {
     await this.seleccionar('tipos-habitacion');
   }
@@ -105,6 +122,9 @@ export class CatalogosComponent implements OnInit {
         'politicas-edad': () => this.catalogosService.listarPoliticasEdad()
       };
       const res = await loaders[key]?.();
+      if (res?.exito) {
+        // alerta de carga silenciada
+      }
       this.items.set(Array.isArray(res?.datos) ? res.datos : []);
     } catch {
       this.items.set([]);

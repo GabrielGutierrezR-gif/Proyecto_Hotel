@@ -42,7 +42,7 @@ namespace Hotel_API.Controllers
         [HttpGet]
         public async Task<IActionResult> Listar([FromQuery] FiltroReservacionesDto filtro, CancellationToken ct)
         {
-            return Ok(await _reservacionLN.ListarAsync(filtro, ct));
+            return Responder(await _reservacionLN.ListarAsync(filtro, ct));
         }
 
         // GET api/Reservaciones/mias   -> reservaciones del huésped que inició sesión

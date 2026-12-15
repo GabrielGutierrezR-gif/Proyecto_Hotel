@@ -212,7 +212,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
         {
             var clienteId = await ObtenerClienteDelUsuarioAsync(usuario.UsuarioId, ct);
             if (clienteId == null)
-                return Respuesta<List<ReservacionResumenDto>>.Error("Tu usuario no tiene un cliente asociado.");
+                return Respuesta<List<ReservacionResumenDto>>.Ok(new List<ReservacionResumenDto>(), "Tu usuario aún no tiene un cliente asociado.");
 
             var lista = await ProyectarResumen(_context.Reservaciones.AsNoTracking()
                     .Where(r => r.ClienteId == clienteId.Value)

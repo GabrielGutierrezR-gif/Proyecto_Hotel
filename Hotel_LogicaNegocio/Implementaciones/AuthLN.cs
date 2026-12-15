@@ -61,6 +61,78 @@ namespace Hotel_LogicaNegocio.Implementaciones
             _context.Usuarios.Add(nuevoUsuario);
             await _context.SaveChangesAsync();
 
+            if (rol.Nombre == "Huesped")
+            {
+                var clienteExistente = await _context.Clientes.FirstOrDefaultAsync(c => c.Email == email);
+                if (clienteExistente == null)
+                {
+                    var partes = request.NombreCompleto.Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+                    var nombres = partes.Length > 0 ? partes[0] : request.NombreCompleto.Trim();
+                    var apellidos = partes.Length > 1 ? partes[1] : "Huésped";
+                    var tipoDoc = await _context.TiposDocumentos.OrderBy(t => t.Id).FirstOrDefaultAsync();
+                    var tipoCli = await _context.TiposClientes.FirstOrDefaultAsync(t => t.Nombre == "Regular")
+                                  ?? await _context.TiposClientes.OrderBy(t => t.Id).FirstOrDefaultAsync();
+                    if (tipoDoc != null && tipoCli != null)
+                    {
+                        clienteExistente = new Cliente
+                        {
+                            TipoDocumentoId = tipoDoc.Id,
+                            NumeroDocumento = nuevoUsuario.Id.ToString("D9"),
+                            TipoClienteId = tipoCli.Id,
+                            Nombres = nombres,
+                            Apellidos = apellidos,
+                            Nacionalidad = "Costarricense",
+                            FechaNacimiento = new DateOnly(2000, 1, 1),
+                            Email = email,
+                            Activo = true
+                        };
+                        _context.Clientes.Add(clienteExistente);
+                        await _context.SaveChangesAsync();
+                    }
+                }
+                if (clienteExistente != null)
+                {
+                    nuevoUsuario.ClienteId = clienteExistente.Id;
+                    await _context.SaveChangesAsync();
+                }
+            }
+
+            if (rol.Nombre == "Huesped")
+            {
+                var clienteExistente = await _context.Clientes.FirstOrDefaultAsync(c => c.Email == email);
+                if (clienteExistente == null)
+                {
+                    var partes = request.NombreCompleto.Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+                    var nombres = partes.Length > 0 ? partes[0] : request.NombreCompleto.Trim();
+                    var apellidos = partes.Length > 1 ? partes[1] : "Huésped";
+                    var tipoDoc = await _context.TiposDocumentos.OrderBy(t => t.Id).FirstOrDefaultAsync();
+                    var tipoCli = await _context.TiposClientes.FirstOrDefaultAsync(t => t.Nombre == "Regular")
+                                  ?? await _context.TiposClientes.OrderBy(t => t.Id).FirstOrDefaultAsync();
+                    if (tipoDoc != null && tipoCli != null)
+                    {
+                        clienteExistente = new Cliente
+                        {
+                            TipoDocumentoId = tipoDoc.Id,
+                            NumeroDocumento = nuevoUsuario.Id.ToString("D9"),
+                            TipoClienteId = tipoCli.Id,
+                            Nombres = nombres,
+                            Apellidos = apellidos,
+                            Nacionalidad = "Costarricense",
+                            FechaNacimiento = new DateOnly(2000, 1, 1),
+                            Email = email,
+                            Activo = true
+                        };
+                        _context.Clientes.Add(clienteExistente);
+                        await _context.SaveChangesAsync();
+                    }
+                }
+                if (clienteExistente != null)
+                {
+                    nuevoUsuario.ClienteId = clienteExistente.Id;
+                    await _context.SaveChangesAsync();
+                }
+            }
+
             ReglasHotel.Auditar(_context, creadoPorUsuarioId ?? nuevoUsuario.Id, "RegistrarUsuario", "Usuarios", nuevoUsuario.Id, $"Rol {rol.Nombre}");
 
             return await GenerarRespuestaAutenticacionAsync(nuevoUsuario, new List<string> { rol.Nombre });

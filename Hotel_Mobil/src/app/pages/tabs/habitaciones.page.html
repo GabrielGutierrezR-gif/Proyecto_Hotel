@@ -1,0 +1,115 @@
+<ion-header>
+  <ion-toolbar color="primary">
+    <ion-title>Habitaciones ({{ disponibles().length }} disponibles)</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding">
+  <ion-refresher slot="fixed" (ionRefresh)="refrescar($event)">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
+
+  @if (mensaje()) {
+    <p class="mensaje" [class.error]="esError()">{{ mensaje() }}</p>
+  }
+
+  <!-- ===== Solicitud de reservación ===== -->
+  @if (seleccionada(); as sel) {
+    <ion-card class="solicitud">
+      <ion-card-header>
+        <ion-card-title>Reservar habitación {{ sel.numero }}</ion-card-title>
+        <ion-card-subtitle>{{ sel.tipoHabitacion }} · ₡{{ sel.precioPorNoche | number: '1.2-2' }} por noche</ion-card-subtitle>
+      </ion-card-header>
+      <ion-card-content>
+        <ion-item>
+          <ion-input
+            label="Entrada"
+            label-placement="stacked"
+            type="date"
+            [min]="hoy"
+            [(ngModel)]="fechaInicio"
+            (ionChange)="cotizar()"
+          ></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-input
+            label="Salida"
+            label-placement="stacked"
+            type="date"
+            [min]="fechaInicio"
+            [(ngModel)]="fechaFin"
+            (ionChange)="cotizar()"
+          ></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-input
+            label="Observaciones (opcional)"
+            label-placement="stacked"
+            maxlength="500"
+            [(ngModel)]="observaciones"
+          ></ion-input>
+        </ion-item>
+
+        <div class="resumen">
+          <div class="linea"><span>Noches</span><strong>{{ noches }}</strong></div>
+          @if (cotizando()) {
+            <div class="centrado"><ion-spinner></ion-spinner></div>
+          } @else if (cotizacion(); as cot) {
+            <div class="linea"><span>Subtotal</span><strong>₡{{ cot.subtotal | number: '1.2-2' }}</strong></div>
+            @if (cot.montoDescuento > 0) {
+              <div class="linea"><span>Descuento</span><strong>-₡{{ cot.montoDescuento | number: '1.2-2' }}</strong></div>
+            }
+            <div class="linea"><span>Impuestos ({{ cot.impuesto }})</span><strong>₡{{ cot.montoImpuestos | number: '1.2-2' }}</strong></div>
+            <div class="linea total"><span>Total</span><strong>₡{{ cot.total | number: '1.2-2' }}</strong></div>
+            <ion-note>Anticipo requerido: ₡{{ cot.anticipoRequerido | number: '1.2-2' }}</ion-note>
+          } @else {
+            <div class="linea total"><span>Total estimado</span><strong>₡{{ totalEstimado | number: '1.2-2' }}</strong></div>
+          }
+        </div>
+
+        <ion-button expand="block" class="ion-margin-top" (click)="reservar()" [disabled]="reservando() || !fechasValidas()">
+          {{ reservando() ? 'Reservando...' : 'Confirmar reservación' }}
+        </ion-button>
+        <ion-button expand="block" fill="clear" color="medium" (click)="cancelarSolicitud()">Cancelar</ion-button>
+      </ion-card-content>
+    </ion-card>
+  }
+
+  @if (cargando()) {
+    <div class="centrado"><ion-spinner></ion-spinner></div>
+  }
+
+  <!-- ===== Listado ===== -->
+  @for (h of habitaciones(); track h.id) {
+    <ion-card>
+      <ion-card-header>
+        <ion-card-title>Habitación {{ h.numero }} · {{ h.tipoHabitacion }}</ion-card-title>
+        <ion-card-subtitle>Piso {{ h.piso }}</ion-card-subtitle>
+      </ion-card-header>
+      <ion-card-content>
+        <div class="fila">
+          <ion-badge [color]="colorEstado(h.estadoCodigo)">{{ h.estado }}</ion-badge>
+          <strong class="precio">₡{{ h.precioPorNoche | number: '1.2-2' }} / noche</strong>
+        </div>
+        <p>Capacidad: {{ capacidad(h) }}</p>
+        @if (camas(h)) {
+          <p>Camas: {{ camas(h) }}</p>
+        }
+        @if (h.amenidades?.length) {
+          <p class="amenidades">
+            @for (a of h.amenidades; track a.id) {
+              <ion-badge color="light">{{ a.nombre }}</ion-badge>
+            }
+          </p>
+        }
+        @if (h.estadoCodigo === 'Disponible') {
+          <ion-button expand="block" (click)="solicitar(h)">Solicitar reservación</ion-button>
+        }
+      </ion-card-content>
+    </ion-card>
+  } @empty {
+    @if (!cargando()) {
+      <p class="aviso">No hay habitaciones para mostrar.</p>
+    }
+  }
+</ion-content>

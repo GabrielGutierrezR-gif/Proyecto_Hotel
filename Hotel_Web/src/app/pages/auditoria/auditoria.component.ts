@@ -31,11 +31,11 @@ import { OperacionesService } from '../../services/operaciones/operaciones.servi
         <tbody>
           @for (item of registros(); track item.id || $index) {
             <tr>
-              <td>{{ item.fecha | date:'short' }}</td>
-              <td>{{ item.nombreUsuario || item.usuarioId || '-' }}</td>
+              <td>{{ item.fechaUtc | date:'short' }}</td>
+              <td>{{ item.usuario || (item.usuarioId ? ('Usuario ' + item.usuarioId) : 'Sistema') }}</td>
               <td><span class="badge">{{ item.accion }}</span></td>
               <td>{{ item.entidad }}</td>
-              <td>{{ item.detalle || item.descripcion || '-' }}</td>
+              <td>{{ item.datos || (item.entidad + ' #' + item.entidadId) }}</td>
             </tr>
           } @empty {
             <tr><td colspan="5">No se encontraron eventos de auditoría.</td></tr>
@@ -75,6 +75,9 @@ export class AuditoriaComponent implements OnInit {
         tamanoPagina: 50
       });
       const datos = res?.datos as any;
+      if (res?.exito) {
+        // alerta de carga silenciada
+      }
       this.registros.set(Array.isArray(datos) ? datos : (datos?.items ?? []));
     } catch {
       this.registros.set([]);

@@ -2,6 +2,7 @@
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 
 @Component({
@@ -69,18 +70,17 @@ export class LoginComponent {
 
     try {
       const { usuario, contrasena } = this.loginForm.getRawValue();
-      const res = await this.authService.login({
-        usuario,
-        nombreUsuario: usuario,
-        correo: usuario,
-        contrasena,
-        password: contrasena
-      } as any);
+      const res: any = await firstValueFrom(
+        this.authService.login({
+          usuarioOEmail: usuario,
+          password: contrasena
+        })
+      );
 
-      if (res) {
+      if (res?.exito) {
         await this.router.navigate(['/dashboard']);
       } else {
-        this.errorMsg.set('Credenciales inválidas.');
+        this.errorMsg.set(res?.mensaje || res?.error?.mensaje || 'Credenciales inválidas.');
       }
     } catch {
       this.errorMsg.set('No se pudo conectar con el servidor. Verifica que la API esté activa.');
@@ -89,4 +89,3 @@ export class LoginComponent {
     }
   }
 }
-

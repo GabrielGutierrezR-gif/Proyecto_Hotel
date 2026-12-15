@@ -9,6 +9,7 @@ namespace Hotel_Dominio.Interfaces
         Task<Respuesta<EstadoCuentaDto>> EstadoCuentaCheckOutAsync(int reservacionId, UsuarioActualDto usuario);
         Task<Respuesta<CheckOutResultadoDto>> CheckOutAsync(CheckOutDto request, UsuarioActualDto usuario, bool puedeExonerar);
         Task<Respuesta<List<EstadiaDto>>> ListarActivasAsync();
+        Task<Respuesta<List<EstadiaDto>>> ListarMiasAsync(UsuarioActualDto usuario);
         Task<Respuesta<EstadiaDto>> ObtenerPorReservacionAsync(int reservacionId, UsuarioActualDto usuario);
         Task<Respuesta<CargoDto>> RegistrarCargoAsync(int reservacionId, RegistrarCargoDto request, UsuarioActualDto usuario, bool puedeAjustar);
         Task<Respuesta<List<CargoDto>>> ListarCargosAsync(int reservacionId, UsuarioActualDto usuario);

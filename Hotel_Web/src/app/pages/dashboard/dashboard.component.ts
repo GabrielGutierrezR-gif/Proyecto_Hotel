@@ -1,12 +1,12 @@
-﻿import { Component, OnInit, inject, signal } from '@angular/core';
-import { CommonModule, CurrencyPipe } from '@angular/common';
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { CommonModule, DecimalPipe } from '@angular/common';
 import { OperacionesService } from '../../services/operaciones/operaciones.service';
 import { HabitacionesService } from '../../services/habitaciones/habitaciones.service';
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, CurrencyPipe],
+  imports: [CommonModule, DecimalPipe],
   template: `
     <div class="dashboard-page">
       <h2>Panel General del Hotel</h2>
@@ -28,16 +28,24 @@ import { HabitacionesService } from '../../services/habitaciones/habitaciones.se
             <h3>{{ ocupadas() }}</h3>
           </div>
           <div class="kpi-card info">
-            <span class="kpi-label">Ocupación</span>
+            <span class="kpi-label">Ocupaci\u00f3n</span>
             <h3>{{ porcentajeOcupacion() }}%</h3>
           </div>
           <div class="kpi-card">
-            <span class="kpi-label">Ingresos del Día</span>
-            <h3>{{ ingresosDia() | currency:'CRC':'symbol':'1.0-0' }}</h3>
+            <span class="kpi-label">Ingresos del D\u00eda</span>
+            <h3>\u20a1{{ ingresosDia() | number:'1.2-2' }}</h3>
           </div>
           <div class="kpi-card">
             <span class="kpi-label">Ingresos del Mes</span>
-            <h3>{{ ingresosMes() | currency:'CRC':'symbol':'1.0-0' }}</h3>
+            <h3>\u20a1{{ ingresosMes() | number:'1.2-2' }}</h3>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Pedidos Activos</span>
+            <h3>{{ pedidosActivos() }}</h3>
+          </div>
+          <div class="kpi-card info">
+            <span class="kpi-label">Llegadas / Salidas hoy</span>
+            <h3>{{ llegadasHoy() }} / {{ salidasHoy() }}</h3>
           </div>
         </div>
       }
@@ -65,33 +73,38 @@ export class DashboardComponent implements OnInit {
   readonly porcentajeOcupacion = signal(0);
   readonly ingresosDia = signal(0);
   readonly ingresosMes = signal(0);
+  readonly pedidosActivos = signal(0);
+  readonly llegadasHoy = signal(0);
+  readonly salidasHoy = signal(0);
 
   async ngOnInit(): Promise<void> {
     try {
       const [habRes, repRes] = await Promise.allSettled([
         this.habitacionesService.listar(),
-        ((this.operacionesService as any).reporteOcupacion ? (this.operacionesService as any).reporteOcupacion() : Promise.resolve(null))
+        this.operacionesService.dashboard()
       ]);
 
-      if (habRes.status === 'fulfilled' && habRes.value?.datos) {
-        const lista = Array.isArray(habRes.value.datos) ? habRes.value.datos : [];
-        const total = lista.length;
-        const disp = lista.filter((h: any) => (h.codigoEstado || h.estado || '').toLowerCase().includes('disp')).length;
-        const ocup = lista.filter((h: any) => (h.codigoEstado || h.estado || '').toLowerCase().includes('ocup')).length;
-        this.totalHabitaciones.set(total);
-        this.disponibles.set(disp);
-        this.ocupadas.set(ocup);
-        this.porcentajeOcupacion.set(total > 0 ? Math.round((ocup / total) * 100) : 0);
-      }
-
       if (repRes.status === 'fulfilled' && repRes.value?.datos) {
-        const d = repRes.value.datos;
-        this.ingresosDia.set(Number(d.ingresosDia ?? d.totalDia ?? 0));
-        this.ingresosMes.set(Number(d.ingresosMes ?? d.totalMes ?? 0));
+        const d: any = repRes.value.datos;
+        this.totalHabitaciones.set(Number(d.totalHabitaciones ?? 0));
+        this.disponibles.set(Number(d.habitacionesDisponibles ?? 0));
+        this.ocupadas.set(Number(d.habitacionesOcupadas ?? 0));
+        this.porcentajeOcupacion.set(Math.round(Number(d.porcentajeOcupacion ?? 0)));
+        this.ingresosDia.set(Number(d.ingresosHoy ?? 0));
+        this.ingresosMes.set(Number(d.ingresosMes ?? 0));
+        this.pedidosActivos.set(Number(d.pedidosActivos ?? 0));
+        this.llegadasHoy.set(Number(d.llegadasHoy ?? 0));
+        this.salidasHoy.set(Number(d.salidasHoy ?? 0));
+      } else if (habRes.status === 'fulfilled' && Array.isArray(habRes.value?.datos)) {
+        const lista: any[] = habRes.value.datos;
+        const ocup = lista.filter((h) => h.estadoCodigo === 'Ocupada').length;
+        this.totalHabitaciones.set(lista.length);
+        this.disponibles.set(lista.filter((h) => h.estadoCodigo === 'Disponible').length);
+        this.ocupadas.set(ocup);
+        this.porcentajeOcupacion.set(lista.length > 0 ? Math.round((ocup / lista.length) * 100) : 0);
       }
     } finally {
       this.cargando.set(false);
     }
   }
 }
-

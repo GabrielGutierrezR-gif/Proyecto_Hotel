@@ -1,67 +1,58 @@
 import { inject } from '@angular/core';
-import { HttpInterceptorFn, HttpRequest, HttpHandlerFn, HttpEvent, HttpErrorResponse } from '@angular/common/http';
-import { Observable, throwError } from 'rxjs';
+import { HttpInterceptorFn, HttpErrorResponse } from '@angular/common/http';
+import { Router } from '@angular/router';
+import { throwError } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
 import { AuthService } from '../auth/auth.service';
+import { environment } from '../../../environments/environment';
+
+// Endpoints sin sesión: un 401 aquí significa "credenciales inválidas", no "sesión vencida"
+const RUTAS_PUBLICAS = /\/auth\/(login|registro|refresh)/i;
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const auth = inject(AuthService);
+  const router = inject(Router);
 
-  const excluirRutas = ['/auth/login', '/auth/refresh'];
-  const apiUrl = 'http://localhost:5069/api';
-  const debeExcluir = excluirRutas.some(r => req.url.startsWith(apiUrl + r));
+  const esApi = req.url.startsWith(environment.apiUrl);
+  const publica = RUTAS_PUBLICAS.test(req.url);
 
-  if (!debeExcluir) {
+  const sesionInvalida = () => {
+    auth.limpiarSesion();
+    router.navigateByUrl('/login', { replaceUrl: true });
+  };
+
+  if (esApi && !publica) {
     const token = auth.obtenerToken();
     if (token) {
-      req = req.clone({
-        setHeaders: {
-          Authorization: `Bearer ${token}`
-        }
-      });
+      req = req.clone({ setHeaders: { Authorization: `Bearer ${token}` } });
     }
   }
 
   return next(req).pipe(
     catchError((error: HttpErrorResponse) => {
-      if (error.status === 401 && !req.url.includes('/auth/refresh')) {
-        const refreshToken = auth.obtenerRefreshToken();
-        if (!refreshToken) {
-          return throwError(() => error);
-        }
-        return auth.refreshToken(refreshToken).pipe(
-          switchMap((refreshResp) => {
-            if (refreshResp.exito && refreshResp.datos) {
-              sessionStorage.setItem('accessToken', refreshResp.datos.accessToken);
-              sessionStorage.setItem('refreshToken', refreshResp.datos.refreshToken);
-              const tokenNuevo = refreshResp.datos.accessToken;
-              const reqRepetida = req.clone({
-                setHeaders: {
-                  Authorization: `Bearer ${tokenNuevo}`
-                }
-              });
-              return next(reqRepetida);
-            } else {
-              sessionStorage.removeItem('accessToken');
-              sessionStorage.removeItem('refreshToken');
-              return throwError(() => error);
-            }
-          }),
-          catchError((err) => {
-            sessionStorage.removeItem('accessToken');
-            sessionStorage.removeItem('refreshToken');
-            return throwError(() => error);
-          })
-        );
-      }
-
-      if (error.status === 403) {
-        sessionStorage.removeItem('accessToken');
-        sessionStorage.removeItem('refreshToken');
+      // Solo un 401 en una ruta protegida intenta renovar el token; un 403 (falta de permiso) NO cierra la sesión
+      if (!(esApi && !publica && error.status === 401)) {
         return throwError(() => error);
       }
 
-      return throwError(() => error);
+      const refreshToken = auth.obtenerRefreshToken();
+      if (!refreshToken) {
+        sesionInvalida();
+        return throwError(() => error);
+      }
+
+      return auth.refreshToken(refreshToken).pipe(
+        switchMap((refreshResp) => {
+          if (refreshResp?.exito && refreshResp.datos?.accessToken) {
+            const reqRepetida = req.clone({
+              setHeaders: { Authorization: `Bearer ${refreshResp.datos.accessToken}` }
+            });
+            return next(reqRepetida);
+          }
+          sesionInvalida();
+          return throwError(() => error);
+        })
+      );
     })
   );
 };

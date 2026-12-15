@@ -19,7 +19,7 @@ namespace Hotel_API.Controllers
 
         // POST api/Pagos
         // body: { "reservacionId": 1, "monto": 130.94, "metodoPago": "Tarjeta", "referencia": "AUT-55821", "ultimosCuatro": "4242" }
-        [Authorize(Policy = "Pagos.Registrar")]
+        [Authorize(Roles = "Admin,Supervisor,Recepcionista,Cajero,Huesped")]
         [HttpPost]
         public async Task<IActionResult> Registrar([FromBody] RegistrarPagoDto request)
         {

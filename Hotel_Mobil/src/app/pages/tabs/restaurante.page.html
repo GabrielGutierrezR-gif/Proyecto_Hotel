@@ -1,0 +1,165 @@
+<ion-header>
+  <ion-toolbar color="primary">
+    <ion-title>Restaurante</ion-title>
+    <ion-buttons slot="end">
+      <ion-button (click)="cargarTodo()">Actualizar</ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding">
+  <ion-refresher slot="fixed" (ionRefresh)="refrescar($event)">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
+
+  @if (mensaje()) {
+    <p class="mensaje" [class.error]="esError()">{{ mensaje() }}</p>
+  }
+
+  <!-- ===== Habitación (detectada desde la estadía activa) ===== -->
+  <ion-card>
+    <ion-card-header>
+      <ion-card-title>Pedir a la habitación</ion-card-title>
+    </ion-card-header>
+    <ion-card-content>
+      @if (cargando()) {
+        <div class="centrado"><ion-spinner></ion-spinner></div>
+      } @else if (habitacionesActivas().length === 0) {
+        <p class="aviso">
+          No tienes una estadía activa. El servicio a habitación se habilita cuando recepción registra tu entrada.
+        </p>
+      } @else {
+        <ion-item>
+          <ion-select label="Habitación" label-placement="stacked" [(ngModel)]="habitacionId" interface="popover">
+            @for (h of habitacionesActivas(); track h.id) {
+              <ion-select-option [value]="h.id">Habitación {{ h.numero }} ({{ h.codigoReservacion }})</ion-select-option>
+            }
+          </ion-select>
+        </ion-item>
+      }
+    </ion-card-content>
+  </ion-card>
+
+  <!-- ===== Menú agrupado por categoría ===== -->
+  @for (cat of categorias(); track cat.id) {
+    <ion-list class="categoria">
+      <ion-list-header>
+        <ion-label>{{ cat.nombre }}</ion-label>
+      </ion-list-header>
+      @for (p of cat.platillos; track p.id) {
+        <ion-item lines="full">
+          <ion-label class="ion-text-wrap">
+            <h2>{{ p.nombre }}</h2>
+            @if (p.descripcion) {
+              <p>{{ p.descripcion }}</p>
+            }
+            <p class="precio">₡{{ p.precio | number: '1.2-2' }} - {{ p.tiempoPreparacionMin }} min</p>
+          </ion-label>
+          <div slot="end" class="cantidad">
+            <ion-button size="small" fill="outline" (click)="restar(p)" [disabled]="cantidad(p.id) === 0">-</ion-button>
+            <span class="numero">{{ cantidad(p.id) }}</span>
+            <ion-button size="small" (click)="sumar(p)">+</ion-button>
+          </div>
+        </ion-item>
+      }
+    </ion-list>
+  } @empty {
+    @if (!cargando()) {
+      <p class="aviso">No hay platillos disponibles en este momento.</p>
+    }
+  }
+
+  <!-- ===== Resumen del pedido ===== -->
+  @if (lineas().length > 0) {
+    <ion-card>
+      <ion-card-header>
+        <ion-card-title>Tu pedido ({{ unidades() }})</ion-card-title>
+      </ion-card-header>
+      <ion-card-content>
+        @for (l of lineas(); track l.platillo.id) {
+          <div class="linea">
+            <span>{{ l.cantidad }} x {{ l.platillo.nombre }}</span>
+            <strong>₡{{ l.subtotal | number: '1.2-2' }}</strong>
+          </div>
+        }
+        <div class="linea total">
+          <span>Subtotal</span>
+          <strong>₡{{ subtotal() | number: '1.2-2' }}</strong>
+        </div>
+        <ion-note>El total final incluye el recargo de servicio a habitación e impuestos.</ion-note>
+
+        <ion-item class="ion-margin-top">
+          <ion-textarea
+            label="Instrucciones especiales"
+            label-placement="stacked"
+            placeholder="Sin cebolla, punto medio..."
+            [autoGrow]="true"
+            maxlength="500"
+            [(ngModel)]="instrucciones"
+          ></ion-textarea>
+        </ion-item>
+        <ion-item>
+          <ion-toggle [(ngModel)]="cargoAHabitacion">Cargar a mi habitación</ion-toggle>
+        </ion-item>
+
+        <ion-button
+          expand="block"
+          class="ion-margin-top"
+          (click)="enviarPedido()"
+          [disabled]="enviando() || habitacionesActivas().length === 0"
+        >
+          {{ enviando() ? 'Enviando...' : 'Solicitar pedido' }}
+        </ion-button>
+        <ion-button expand="block" fill="clear" color="medium" (click)="vaciarCarrito()">Vaciar pedido</ion-button>
+      </ion-card-content>
+    </ion-card>
+  }
+
+  <!-- ===== Mis pedidos realizados ===== -->
+  <ion-card>
+    <ion-card-header>
+      <ion-card-title>Mis Pedidos Realizados ({{ pedidos().length }})</ion-card-title>
+    </ion-card-header>
+    <ion-card-content>
+      <ion-button size="small" fill="outline" (click)="cargarPedidos()" [disabled]="cargandoPedidos()">
+        {{ cargandoPedidos() ? 'Actualizando...' : 'Refrescar pedidos' }}
+      </ion-button>
+      @if (hayPedidosActivos()) {
+        <ion-note class="auto">Se actualiza automáticamente cada 15 segundos.</ion-note>
+      }
+
+      @for (ped of pedidos(); track ped.id) {
+        <div class="pedido">
+          <div class="pedido-cab">
+            <strong>#{{ ped.id }}</strong>
+            <ion-badge [color]="colorEstado(ped.estadoCodigo)">{{ textoEstado(ped) }}</ion-badge>
+          </div>
+          <p class="fecha">
+            {{ fecha(ped) | date: 'dd/MM/yyyy HH:mm' }}
+            @if (ped.habitacion) {
+              - Hab. {{ ped.habitacion }}
+            }
+          </p>
+          <ul>
+            @for (d of ped.detalle; track d.platilloId) {
+              <li>{{ d.cantidad }} x {{ d.platillo }}</li>
+            }
+          </ul>
+          @if (ped.instrucciones) {
+            <p class="fecha">Nota: {{ ped.instrucciones }}</p>
+          }
+          <div class="pedido-pie">
+            <strong>Total: ₡{{ ped.total | number: '1.2-2' }}</strong>
+            @if (puedeCancelar(ped)) {
+              <ion-button size="small" color="danger" fill="outline" (click)="confirmarCancelacion(ped)">
+                Cancelar pedido
+              </ion-button>
+            }
+          </div>
+        </div>
+      } @empty {
+        <p class="aviso">Todavía no has realizado pedidos.</p>
+      }
+    </ion-card-content>
+  </ion-card>
+</ion-content>

@@ -1,0 +1,31 @@
+<ion-header>
+  <ion-toolbar color="primary">
+    <ion-title>Mi Perfil</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding">
+  <ion-card>
+    <ion-card-header>
+      <ion-card-title>Datos de la cuenta</ion-card-title>
+    </ion-card-header>
+    <ion-card-content>
+      @if (cargando()) {
+        <div class="centrado"><ion-spinner></ion-spinner></div>
+      }
+      @if (error()) {
+        <p class="aviso">{{ error() }}</p>
+      }
+
+      <div class="dato"><span>Nombre</span><strong>{{ nombre || 'Sin registrar' }}</strong></div>
+      <div class="dato"><span>Usuario</span><strong>{{ usuario || 'Sin registrar' }}</strong></div>
+      <div class="dato"><span>Correo</span><strong>{{ correo || 'Sin registrar' }}</strong></div>
+      <div class="dato"><span>Documento</span><strong>{{ documento || 'Sin registrar' }}</strong></div>
+      <div class="dato"><span>Teléfono</span><strong>{{ telefono || 'Sin registrar' }}</strong></div>
+
+      <ion-button expand="block" color="danger" class="ion-margin-top" (click)="cerrarSesion()">
+        Cerrar Sesión
+      </ion-button>
+    </ion-card-content>
+  </ion-card>
+</ion-content>

@@ -117,7 +117,7 @@ var origenes = builder.Configuration.GetSection("Cors:Origenes").Get<string[]>()
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("Frontend", policy =>
-        policy.WithOrigins(origenes).AllowAnyHeader().AllowAnyMethod());
+        policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod());
 });
 
 // 5. Controladores: los errores de validación ([Required], [Range]...) salen con el formato Respuesta (400)
@@ -168,7 +168,11 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-app.UseHttpsRedirection();
+// En desarrollo NO se redirige a HTTPS: la web, el navegador y el APK de pruebas llaman por http://...:5069
+if (!app.Environment.IsDevelopment())
+{
+    // app.UseHttpsRedirection();
+}
 app.UseCors("Frontend");
 
 app.UseAuthentication();

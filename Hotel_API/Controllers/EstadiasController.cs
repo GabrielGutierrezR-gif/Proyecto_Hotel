@@ -28,6 +28,13 @@ namespace Hotel_API.Controllers
             return Responder(await _estadiaLN.CheckInAsync(request, UsuarioActual()), StatusCodes.Status201Created);
         }
 
+        // GET api/Estadias/mias   -> estadías activas del huésped que inició sesión (id y número de habitación incluidos)
+        [HttpGet("mias")]
+        public async Task<IActionResult> Mias()
+        {
+            return Responder(await _estadiaLN.ListarMiasAsync(UsuarioActual()));
+        }
+
         // GET api/Estadias/estado-cuenta/1   -> lo que falta pagar antes del check-out (incluye late check-out estimado)
         [HttpGet("estado-cuenta/{reservacionId:int}")]
         public async Task<IActionResult> EstadoCuenta(int reservacionId)

@@ -1,0 +1,10 @@
+﻿.mensaje { margin: 0 0 12px; padding: 10px 12px; border-radius: 8px; font-weight: 600; background: #d1fae5; color: #065f46; }
+.mensaje.error { background: #fee2e2; color: #991b1b; }
+.aviso { color: var(--ion-color-medium); margin: 8px 0; }
+.centrado { display: flex; justify-content: center; padding: 12px; }
+.fila { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.codigo { font-size: 1.05rem; }
+.linea { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; }
+.linea.total { border-top: 1px solid var(--ion-color-light-shade); margin-top: 6px; padding-top: 6px; }
+.pendiente { color: var(--ion-color-danger); }
+.alDia { color: var(--ion-color-success); }

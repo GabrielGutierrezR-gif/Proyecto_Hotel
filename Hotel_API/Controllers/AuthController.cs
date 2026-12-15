@@ -1,5 +1,6 @@
 using Hotel_Dominio.DTOs;
 using Hotel_Dominio.Interfaces;
+using Hotel_Utilitarios;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -63,8 +64,8 @@ namespace Hotel_API.Controllers
         [HttpGet("perfil")]
         public IActionResult Perfil()
         {
-            var claims = User.Claims.Select(c => new { c.Type, c.Value });
-            return Ok(new { Exito = true, Mensaje = "Token válido", Datos = claims });
+            var claims = User.Claims.Select(c => new { c.Type, c.Value }).ToList();
+            return Responder(Respuesta<object>.Ok(claims, "Token válido"));
         }
     }
 }

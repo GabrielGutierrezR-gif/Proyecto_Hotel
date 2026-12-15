@@ -235,7 +235,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
                 {
                     var estadia = request.HabitacionId != null
                         ? estadias.FirstOrDefault(e => e.HabitacionId == request.HabitacionId)
-                        : estadias.First();
+                        : estadias.FirstOrDefault();
                     if (estadia == null)
                         return Respuesta<PedidoDto>.Error("Esa habitación no pertenece a una estadía activa del cliente.");
 
@@ -289,7 +289,8 @@ namespace Hotel_LogicaNegocio.Implementaciones
             // ---------- 6. Montos ----------
             var detalle = items.Select(i =>
             {
-                var p = platillos.First(x => x.Id == i.PlatilloId);
+                var p = platillos.FirstOrDefault(x => x.Id == i.PlatilloId)
+                        ?? throw new InvalidOperationException($"El platillo {i.PlatilloId} no existe.");
                 return new DetallePedido
                 {
                     PlatilloId = p.Id,
@@ -359,7 +360,10 @@ namespace Hotel_LogicaNegocio.Implementaciones
                 $"{modalidad}; Total {pedido.Total:N2}; CargoAHabitacion {pedido.CargoAhabitacion}");
             await _context.SaveChangesAsync();
 
-            var dto = (await ProyectarPedidos(_context.PedidosRestaurantes.Where(p => p.Id == pedido.Id)).FirstAsync());
+            var dto = await ProyectarPedidos(_context.PedidosRestaurantes.Where(p => p.Id == pedido.Id)).FirstOrDefaultAsync();
+            if (dto == null)
+                return Respuesta<PedidoDto>.NoEncontrado("No se pudo recuperar el pedido recién creado.");
+
             return Respuesta<PedidoDto>.Ok(dto,
                 $"Pedido #{pedido.Id} recibido. Tiempo estimado: {dto.TiempoEstimadoMin} min." +
                 (pedido.CargoAhabitacion ? " Se cargará a tu cuenta de habitación." : " Se paga al recibirlo."));
@@ -411,7 +415,10 @@ namespace Hotel_LogicaNegocio.Implementaciones
 
             await _context.SaveChangesAsync(); // RowVersion: si dos personas lo cambian a la vez -> 409 (middleware)
 
-            var dto = await ProyectarPedidos(_context.PedidosRestaurantes.Where(p => p.Id == pedidoId)).FirstAsync();
+            var dto = await ProyectarPedidos(_context.PedidosRestaurantes.Where(p => p.Id == pedidoId)).FirstOrDefaultAsync();
+            if (dto == null)
+                return Respuesta<PedidoDto>.NoEncontrado("El pedido no existe.");
+
             return Respuesta<PedidoDto>.Ok(dto, $"Pedido #{pedidoId}: {estadoNuevo.Nombre}.");
         }
 
@@ -463,7 +470,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
         {
             var clienteId = await ClienteDelUsuarioAsync(usuario.UsuarioId);
             if (clienteId == null)
-                return Respuesta<List<PedidoDto>>.Error("Tu usuario no tiene un cliente asociado.");
+                return Respuesta<List<PedidoDto>>.Ok(new List<PedidoDto>(), "Tu usuario aún no tiene un cliente asociado.");
 
             var lista = await ProyectarPedidos(_context.PedidosRestaurantes
                     .Where(p => p.ClienteId == clienteId.Value)
@@ -551,7 +558,7 @@ namespace Hotel_LogicaNegocio.Implementaciones
                 FechaPedidoUtc = p.FechaPedidoUtc,
                 FechaHoraDeseadaUtc = p.FechaHoraDeseadaUtc,
                 FechaListoUtc = p.FechaListoUtc,
-                TiempoEstimadoMin = p.DetallePedidos.Max(d => (int?)d.Platillo.TiempoPreparacionMin) ?? 0,
+                TiempoEstimadoMin = p.DetallePedidos.Select(d => (int?)d.Platillo.TiempoPreparacionMin).Max() ?? 15,
                 Instrucciones = p.Instrucciones,
                 Descuento = p.Descuento != null ? p.Descuento.Nombre : null,
                 Subtotal = p.Subtotal,

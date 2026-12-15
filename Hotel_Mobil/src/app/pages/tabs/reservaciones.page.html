@@ -1,0 +1,78 @@
+<ion-header>
+  <ion-toolbar color="primary">
+    <ion-title>Mis Reservaciones</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding">
+  <ion-refresher slot="fixed" (ionRefresh)="cargar($event)">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
+
+  @if (mensaje()) {
+    <p class="mensaje" [class.error]="esError()">{{ mensaje() }}</p>
+  }
+
+  @if (cargando()) {
+    <div class="centrado"><ion-spinner></ion-spinner></div>
+  }
+
+  @for (r of reservaciones(); track r.id) {
+    <ion-card>
+      <ion-card-header>
+        <ion-card-title class="codigo">{{ r.codigo }}</ion-card-title>
+        <ion-card-subtitle>
+          Habitación {{ r.habitaciones.length ? r.habitaciones.join(', ') : 'por asignar' }}
+        </ion-card-subtitle>
+      </ion-card-header>
+      <ion-card-content>
+        <div class="fila">
+          <ion-badge [color]="colorEstado(r.estadoCodigo)">{{ r.estado }}</ion-badge>
+        </div>
+        <div class="linea"><span>Entrada</span><strong>{{ r.fechaInicio }}</strong></div>
+        <div class="linea"><span>Salida</span><strong>{{ r.fechaFin }}</strong></div>
+
+        @if (cuenta(r); as c) {
+          <div class="linea"><span>Hospedaje</span><strong>₡{{ c.hospedaje | number: '1.2-2' }}</strong></div>
+          @if (c.consumosRestaurante > 0) {
+            <div class="linea"><span>Restaurante</span><strong>₡{{ c.consumosRestaurante | number: '1.2-2' }}</strong></div>
+          }
+          @if (c.cargosAdicionales > 0) {
+            <div class="linea"><span>Cargos adicionales</span><strong>₡{{ c.cargosAdicionales | number: '1.2-2' }}</strong></div>
+          }
+          <div class="linea"><span>Total de la cuenta</span><strong>₡{{ c.totalCuenta | number: '1.2-2' }}</strong></div>
+          <div class="linea"><span>Pagado</span><strong>₡{{ c.totalPagado | number: '1.2-2' }}</strong></div>
+          <div class="linea total">
+            <span>Saldo</span>
+            <strong [class.pendiente]="c.saldo > 0" [class.alDia]="c.saldo <= 0">
+              ₡{{ (c.saldo > 0 ? c.saldo : 0) | number: '1.2-2' }}
+            </strong>
+          </div>
+
+          @if (puedePagar(r, c)) {
+            @if (faltaAnticipo(c) > 0) {
+              <ion-button expand="block" color="success" class="ion-margin-top" (click)="abrirPago(r, faltaAnticipo(c), 'Anticipo (30%)')">
+                Pagar Anticipo (₡{{ faltaAnticipo(c) | number: '1.2-2' }})
+              </ion-button>
+            }
+            <ion-button expand="block" [fill]="faltaAnticipo(c) > 0 ? 'outline' : 'solid'" color="primary" class="ion-margin-top" (click)="abrirPago(r, c.saldo, 'Saldo Total')">
+              Pagar Total (₡{{ c.saldo | number: '1.2-2' }})
+            </ion-button>
+          }
+        } @else {
+          <div class="linea total"><span>Total</span><strong>₡{{ r.total | number: '1.2-2' }}</strong></div>
+        }
+
+        @if (puedeCancelar(r)) {
+          <ion-button expand="block" fill="outline" color="danger" class="ion-margin-top" (click)="confirmarCancelacion(r)">
+            Cancelar reservación
+          </ion-button>
+        }
+      </ion-card-content>
+    </ion-card>
+  } @empty {
+    @if (!cargando()) {
+      <p class="aviso">Aún no tienes reservaciones. Solicita una desde la pestaña Habitaciones.</p>
+    }
+  }
+</ion-content>

@@ -1,0 +1,15 @@
+﻿.mensaje { margin: 0 0 12px; padding: 10px 12px; border-radius: 8px; font-weight: 600; background: #d1fae5; color: #065f46; }
+.mensaje.error { background: #fee2e2; color: #991b1b; }
+.aviso { color: var(--ion-color-medium); margin: 8px 0; }
+.centrado { display: flex; justify-content: center; padding: 12px; }
+.precio { font-weight: 600; color: var(--ion-color-primary); }
+.cantidad { display: flex; align-items: center; gap: 6px; }
+.cantidad .numero { min-width: 22px; text-align: center; font-weight: 700; }
+.linea { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; }
+.linea.total { border-top: 1px solid var(--ion-color-light-shade); margin-top: 6px; padding-top: 8px; }
+.auto { display: block; margin: 8px 0; }
+.pedido { border-top: 1px solid var(--ion-color-light-shade); margin-top: 12px; padding-top: 10px; }
+.pedido-cab { display: flex; justify-content: space-between; align-items: center; }
+.pedido .fecha { margin: 4px 0; font-size: 0.85rem; color: var(--ion-color-medium); }
+.pedido ul { margin: 6px 0; padding-left: 18px; }
+.pedido-pie { display: flex; justify-content: space-between; align-items: center; gap: 8px; }

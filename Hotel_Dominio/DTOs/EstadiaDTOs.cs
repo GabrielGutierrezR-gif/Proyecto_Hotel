@@ -45,7 +45,12 @@ namespace Hotel_Dominio.DTOs
         public int ReservacionId { get; set; }
         public string CodigoReservacion { get; set; } = string.Empty;
         public string Cliente { get; set; } = string.Empty;
+        public int ClienteId { get; set; }
         public List<string> Habitaciones { get; set; } = new();
+        // Id real + número de cada habitación de la estadía (para pedidos de room service)
+        public List<HabitacionEstadiaDto> HabitacionesDetalle { get; set; } = new();
+        // Saldo pendiente actual (hospedaje + cargos + restaurante + late check-out estimado - pagos). Nunca negativo.
+        public decimal SaldoPendiente { get; set; }
         public DateOnly FechaSalidaPrevista { get; set; }
         public DateTime CheckInRealUtc { get; set; }
         public DateTime? CheckOutRealUtc { get; set; }
@@ -53,6 +58,12 @@ namespace Hotel_Dominio.DTOs
         public string? UsuarioCheckOut { get; set; }
         public string? CodigoAcceso { get; set; }
         public string EstadoReservacion { get; set; } = string.Empty;
+    }
+
+    public class HabitacionEstadiaDto
+    {
+        public int Id { get; set; }
+        public string Numero { get; set; } = string.Empty;
     }
 
     public class CargoDto
