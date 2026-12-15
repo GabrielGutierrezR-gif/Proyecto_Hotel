@@ -35,25 +35,52 @@ import { CatalogosService } from '../../services/catalogos/catalogos.service';
         <form [formGroup]="clienteForm" (ngSubmit)="guardar()" class="form-card">
           <h3>{{ editandoId() ? 'Editar Cliente' : 'Nuevo Cliente' }}</h3>
           <div class="grid-form">
-            <select formControlName="tipoDocumentoId">
-              <option [ngValue]="null">Tipo de documento (opcional)</option>
-              @for (td of tiposDocumento(); track td.id) {
-                <option [ngValue]="td.id">{{ td.nombre }}</option>
-              }
-            </select>
-            <input formControlName="numeroDocumento" placeholder="N\u00famero de identificaci\u00f3n *" />
-            <select formControlName="tipoClienteId">
-              <option [ngValue]="null">Tipo de cliente (opcional)</option>
-              @for (tc of tiposCliente(); track tc.id) {
-                <option [ngValue]="tc.id">{{ tc.nombre }}</option>
-              }
-            </select>
-            <input formControlName="nombres" placeholder="Nombres *" />
-            <input formControlName="apellidos" placeholder="Apellidos *" />
-            <input formControlName="email" placeholder="Correo electr\u00f3nico *" />
-            <input formControlName="telefono" placeholder="Tel\u00e9fono" />
-            <input type="date" formControlName="fechaNacimiento" title="Fecha de nacimiento" />
-            <input formControlName="nacionalidad" placeholder="Nacionalidad" />
+            <div class="form-field">
+              <label>Tipo de documento</label>
+              <select formControlName="tipoDocumentoId">
+                <option [ngValue]="null">Seleccione (opcional)</option>
+                @for (td of tiposDocumento(); track td.id) {
+                  <option [ngValue]="td.id">{{ td.nombre }}</option>
+                }
+              </select>
+            </div>
+            <div class="form-field">
+              <label>N\u00famero de identificaci\u00f3n *</label>
+              <input formControlName="numeroDocumento" placeholder="Ej. 112340567" />
+            </div>
+            <div class="form-field">
+              <label>Tipo de cliente</label>
+              <select formControlName="tipoClienteId">
+                <option [ngValue]="null">Seleccione (opcional)</option>
+                @for (tc of tiposCliente(); track tc.id) {
+                  <option [ngValue]="tc.id">{{ tc.nombre }}</option>
+                }
+              </select>
+            </div>
+            <div class="form-field">
+              <label>Nombres *</label>
+              <input formControlName="nombres" placeholder="Ej. Ana" />
+            </div>
+            <div class="form-field">
+              <label>Apellidos *</label>
+              <input formControlName="apellidos" placeholder="Ej. Mora Sol\u00eds" />
+            </div>
+            <div class="form-field">
+              <label>Correo electr\u00f3nico *</label>
+              <input formControlName="email" placeholder="correo@ejemplo.com" />
+            </div>
+            <div class="form-field">
+              <label>Tel\u00e9fono</label>
+              <input formControlName="telefono" placeholder="8888-8888" />
+            </div>
+            <div class="form-field">
+              <label>Fecha de nacimiento</label>
+              <input type="date" formControlName="fechaNacimiento" />
+            </div>
+            <div class="form-field">
+              <label>Nacionalidad</label>
+              <input formControlName="nacionalidad" placeholder="Ej. Costarricense" />
+            </div>
           </div>
           <div class="actions">
             <button type="submit" class="btn-primary" [disabled]="guardando()">
@@ -102,6 +129,8 @@ import { CatalogosService } from '../../services/catalogos/catalogos.service';
     .alert-error { background: #fee2e2; color: #b91c1c; padding: 0.75rem 1rem; border-radius: 8px; margin-bottom: 1rem; font-size: 0.9rem; }
     .form-card { background: #f8fafc; padding: 1.25rem; border-radius: 10px; margin-bottom: 1.25rem; border: 1px solid #e2e8f0; }
     .grid-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+    .form-field { display: flex; flex-direction: column; gap: 0.25rem; }
+    .form-field label { font-size: 0.85rem; font-weight: 600; color: #374151; }
     .grid-form input, .grid-form select { padding: 0.6rem; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; }
     .actions { display: flex; gap: 0.5rem; }
     .btn-primary { background: #2563eb; color: #fff; border: none; padding: 0.6rem 1rem; border-radius: 8px; cursor: pointer; }

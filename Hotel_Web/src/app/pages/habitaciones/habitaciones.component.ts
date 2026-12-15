@@ -49,28 +49,40 @@ import { CatalogosService } from '../../services/catalogos/catalogos.service';
         <form [formGroup]="habitacionForm" (ngSubmit)="guardar()" class="form-card">
           <h3>{{ editandoId() ? 'Editar Habitaci\u00f3n' : 'Nueva Habitaci\u00f3n' }}</h3>
           <div class="grid-form">
-            <input
-              type="number"
-              min="1"
-              max="10"
-              formControlName="piso"
-              (input)="onPisoOTipoChange()"
-              placeholder="1. Piso (1 - 10) *" />
-            <select formControlName="tipoHabitacionId" (change)="onPisoOTipoChange()">
-              <option [ngValue]="null" disabled hidden>2. Seleccione Tipo... *</option>
-              @for (t of tiposHabitacion(); track t.id) {
-                <option [ngValue]="t.id">{{ t.nombre }}</option>
-              }
-            </select>
-            <input
-              formControlName="numero"
-              (input)="onNumeroChange()"
-              placeholder="3. N\u00famero (autom\u00e1tico) *" />
-            <input
-              type="number"
-              min="0"
-              formControlName="precioBase"
-              placeholder="4. Precio Base (\u20a1) *" />
+            <div class="form-field">
+              <label>Piso (1 - 10) *</label>
+              <input
+                type="number"
+                min="1"
+                max="10"
+                formControlName="piso"
+                (input)="onPisoOTipoChange()"
+                placeholder="Ej. 1" />
+            </div>
+            <div class="form-field">
+              <label>Tipo de habitaci\u00f3n *</label>
+              <select formControlName="tipoHabitacionId" (change)="onPisoOTipoChange()">
+                <option [ngValue]="null" disabled hidden>Seleccione tipo...</option>
+                @for (t of tiposHabitacion(); track t.id) {
+                  <option [ngValue]="t.id">{{ t.nombre }}</option>
+                }
+              </select>
+            </div>
+            <div class="form-field">
+              <label>N\u00famero de habitaci\u00f3n *</label>
+              <input
+                formControlName="numero"
+                (input)="onNumeroChange()"
+                placeholder="Se sugiere autom\u00e1tico" />
+            </div>
+            <div class="form-field">
+              <label>Precio por noche (\u20a1) *</label>
+              <input
+                type="number"
+                min="0"
+                formControlName="precioBase"
+                placeholder="Ej. 95" />
+            </div>
           </div>
           @if (desglosePrecio()) {
             <p class="price-hint">{{ desglosePrecio() }}</p>
@@ -136,6 +148,8 @@ import { CatalogosService } from '../../services/catalogos/catalogos.service';
     .alert-close { background: transparent; border: none; font-size: 1.2rem; cursor: pointer; color: inherit; line-height: 1; }
     .form-card { background: #f8fafc; padding: 1rem; border-radius: 8px; margin-bottom: 1rem; border: 1px solid #e2e8f0; }
     .grid-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; margin-bottom: 0.75rem; }
+    .form-field { display: flex; flex-direction: column; gap: 0.25rem; }
+    .form-field label { font-size: 0.85rem; font-weight: 600; color: #374151; }
     .price-hint { margin: 0 0 0.75rem; font-size: 0.85rem; color: #0369a1; font-weight: 500; }
     .actions, .row-actions { display: flex; gap: 0.5rem; align-items: center; }
     .btn-primary { background: #2563eb; color: #fff; border: none; padding: 0.55rem 1rem; border-radius: 6px; cursor: pointer; }
