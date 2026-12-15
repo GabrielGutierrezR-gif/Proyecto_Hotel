@@ -25,3 +25,4 @@
 | PR-09 | Ciclo de estadía completo | Login -> Reserva -> Check-In -> Pedido Restaurante -> Check-Out -> Pago | Factura generada con el total de noches más consumos y habitación liberada | Aprobado |
 | PR-10 | Consulta móvil de habitaciones | Acceso a `/tabs/habitaciones` con token JWT en `Hotel_Mobil` | Listado de habitaciones cargadas desde SQL Server con filtros operativos | Aprobado |
 | PR-11 | Pedido móvil a habitación | Selección de platillo desde `/tabs/restaurante` y envío | Registro exitoso en `/api/pedidos` | Aprobado |
+| PR-12 | Pago en línea desde app móvil | Registro de anticipo (30 %) con rol `Huesped` en `POST /api/Pagos` | Pago aplicado, saldo actualizado y cambio automático a `Confirmada` | Aprobado |

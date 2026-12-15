@@ -109,3 +109,7 @@
 3. **Durante la Estadía**: Huésped puede solicitar room service en cualquier momento
 4. **Pedidos Continuos**: Cada pedido se carga al total de la estancia
 5. **Check-Out**: Al finalizar, se calcula el total (habitación + room service + impuestos), se genera factura y se cierra la cuenta
+---
+## Pago en Línea desde la Aplicación Móvil (Hotel_Mobil)
+1. Ingresar a la pestaña **Reservas** con la cuenta del huésped y pulsar **Pagar Anticipo (30 %)** o **Pagar Total**.
+2. Elegir **Tarjeta** o **Transferencia / SINPE Móvil** y confirmar; el saldo se actualiza y la reserva pasa a **Confirmada** en web y móvil.

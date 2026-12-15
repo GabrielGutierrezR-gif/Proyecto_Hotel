@@ -74,3 +74,8 @@
 | Auditor_Eventos | Accion | nvarchar(10) | INSERT, UPDATE, DELETE |
 | Auditor_Eventos | Cambios | json | JSON con valores modificados |
 | Auditor_Eventos | Fecha_Evento | datetime | Cuándo ocurrió el evento |
+---
+## Publicación en IIS Local y Despliegue Móvil (APK)
+1. Publicar API: `dotnet publish Hotel_API\Hotel_API.csproj -c Release -o C:\inetpub\wwwroot\Hotel_API` y crear sitio en IIS con AppPool sin código administrado en puerto `5069`.
+2. Generar APK Android: configurar `apiUrl: 'http://192.168.18.5:5069/api'` en `environment.prod.ts`, ejecutar `npx ng build --configuration production`, `npx cap sync android` y `.\gradlew assembleDebug`.
+3. Pagos móviles: `POST /api/Pagos` habilitado para el rol `Huesped`; al cubrir el 30 % de anticipo, `PagoLN` confirma la reservación automáticamente.
